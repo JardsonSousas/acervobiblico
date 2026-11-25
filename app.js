@@ -169,10 +169,10 @@ const FIELDS=[["tipo","Tipo","select",["livro","revista"]],["isbn","ISBN","text"
 ["format","Formato","select",["","Capa comum","Capa dura","Brochura","Bolso","E-book","Audiolivro","Impressa","Digital (PDF)"]],["collection","Coleção (ex.: Comentário Bíblico Expositivo)","text","full","collections","l"],["series","Volume / nº na coleção","text","","","l"],
 ["shelf","Prateleira","text","","shelves","lrp"],["tags","Minhas etiquetas (só no meu acervo; separe com vírgula)","text","","tagl","lrp"],
 ["rating","Classificação (0 a 5)","select",["0","1","2","3","4","5"],"","lrp"],["pagesRead","Páginas lidas","number","","","lrp"],["start","Começou a ler em","date","","","lrp"],["end","Terminou de ler em","date","","","lrp"],
-["sold","Vendido / doado","text","","","lrp"],["copies","Número de cópias","number","","","lrp"],["added","Adicionado em","date","","","lrp"],
+["copies","Número de cópias","number","","","lrp"],["added","Adicionado em","date","","","lrp"],
 ["description","Descrição","textarea","full"],["review","Avaliação / resenha","textarea","full","","lrp"],["rereads","Releituras (uma por linha: início – fim)","textarea","full","","lrp"],
 ["ctags","Etiquetas do catálogo (valem para todos; separe com vírgula)","text","full","dl_ctags"],
-["buyUrl","Link da loja (Amazon etc.)","url","full","","l"],
+["buyUrl","Link da loja (Amazon, Mercado Livre, Shopee…)","url","full","","l"],
 ["coverUrl","URL da capa (endereço da imagem na internet)","url","full"]];
 const fld=([k,l,t,o,dl,w],b)=>{const v=(k==="tags"||k==="ctags")?(b[k]||[]).join(", "):k==="coverUrl"?(b.cover&&!b.cover.startsWith("data:")?b.cover:""):k==="tipo"?(b.tipo||"livro"):b[k]??"";
   const inp=t==="select"?`<select name="${k}">${o.map(x=>`<option value="${x}" ${String(v).toLowerCase()===x.toLowerCase()?"selected":""}>${x.charAt(0).toUpperCase()+x.slice(1)}</option>`).join("")}</select>`
@@ -181,10 +181,10 @@ const fld=([k,l,t,o,dl,w],b)=>{const v=(k==="tags"||k==="ctags")?(b[k]||[]).join
   return `<label data-w="${w||"lr"}"${o==="full"?' class="full"':""}>${l}${inp}</label>`};
 /* registros repetíveis: compras e empréstimos */
 const CT=["Seção / capítulo","Artigo","Mapa","Tabela / quadro","Gráfico / ilustração","Introdução","Apêndice","Índice","Concordância","Outro"];
-const LOGS={contents:["Sumário e materiais (capítulos, artigos, mapas…)",[["type","Tipo","select",CT],["title","Título","text"],["page","Página","text"]]],purchases:["Registro de compras",[["date","Data","date"],["price","Preço (R$)","number"],["store","Loja / origem","text"],["state","Estado","select",["Novo","Seminovo","Usado"]]]],
+const LOGS={contents:["Sumário e materiais (capítulos, artigos, mapas…)",[["type","Tipo","select",CT],["title","Título","text"],["page","Página","text"]]],sales:["Venda ou doação (vendido em / para quem / por quanto)",[["date","Vendido em","date"],["to","Para","text"],["price","Por (R$)","number"]]],purchases:["Registro de compras (compra ou presente)",[["date","Data","date"],["price","Preço (R$)","number"],["store","Loja / origem","text"],["state","Estado","select",["Novo","Seminovo","Usado"]],["gift","Presenteado por","text"]]],
   loans:["Empréstimos",[["date","Data","date"],["who","Pessoa","text"],["dir","Movimento","select",["Emprestei","Peguei emprestado"]],["back","Devolvido em","date"]]]};
 const logRow=(k,r={})=>`<div class="lr">${LOGS[k][1].map(([f,l,t,o])=>t==="select"?`<select data-f="${f}" aria-label="${l}">${o.map(x=>`<option ${r[f]===x?"selected":""}>${x}</option>`).join("")}</select>`
-  :`<input data-f="${f}" type="${t}" placeholder="${l}" title="${l}" aria-label="${l}" value="${esc(r[f]??"")}" ${f==="store"?'list="stores"':f==="who"?'list="people"':""} ${t==="number"?'step="any" min="0"':""}>`).join("")}<button type="button" data-rmrow aria-label="Remover registro">×</button></div>`;
+  :`<input data-f="${f}" type="${t}" placeholder="${l}" title="${l}" aria-label="${l}" value="${esc(r[f]??"")}" ${f==="store"?'list="stores"':f==="who"||f==="gift"||f==="to"?'list="people"':""} ${t==="number"?'step="any" min="0"':""}>`).join("")}<button type="button" data-rmrow aria-label="Remover registro">×</button></div>`;
 const logSec=(k,b)=>`<fieldset class="lg" data-k="${k}"><legend>${LOGS[k][0]}</legend><div class="rows">${(b[k]||[]).map(r=>logRow(k,r)).join("")}</div><button type="button" data-addrow="${k}">Adicionar ${k==="contents"?"item":"registro"}</button></fieldset>`;
 const thumb=f=>new Promise(ok=>{const i=new Image();i.onload=()=>{const s=Math.min(1,400/i.height),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;
   c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.8));URL.revokeObjectURL(i.src)};i.src=URL.createObjectURL(f)});
@@ -204,13 +204,13 @@ function edit(id,store="books",base,ret){
   const by=id?[...books.map(x=>[x,"b:"+x.id]),...catalog.map(x=>[x,"c:"+x.id])].filter(([x])=>(x.refs||[]).some(r=>r.k===key)):[];
   const d=$("#dlg");
   d.className="";d.innerHTML=`<form id="f"><h2>${id?"Editar":"Novo"} ${isB?"item":"item do catálogo"}</h2><div class="hd" id="pv">${b.cover?`<img src="${esc(b.cover)}" referrerpolicy="no-referrer" alt="" onerror="this.remove()">`:""}</div>
-  <div class="ft2"><button type="button" id="lk">Buscar dados pelo ISBN</button><button type="button" id="amz">Preencher pelo link da Amazon</button></div><button type="button" id="optb" class="lk optb">Mostrar campos opcionais</button>
+  <div class="ft2"><button type="button" id="lk">Buscar dados pelo ISBN</button><button type="button" id="amz">Preencher pelo link da loja (Amazon, Mercado Livre, Shopee)</button></div><button type="button" id="optb" class="lk optb">Mostrar campos opcionais</button>
   <div class="g hideopt" id="gf">${FIELDS.map(x=>fld(x,b)).join("")}
    <label class="full" data-w="lr">Ou envie uma imagem do computador<input type="file" name="coverFile" accept="image/*"></label>
    <label class="ck" data-w="lr"><input type="checkbox" name="rmCover">Remover capa</label>
    <label class="ck" data-w="lrp"><input type="checkbox" name="signed" ${b.signed?"checked":""}>Autografado</label>
    <label class="ck" data-w="lrp"><input type="checkbox" name="wish" ${b.wish?"checked":""}>Na lista de desejo</label></div>
-  ${logSec("contents",b)}<p class="tocp"><button type="button" id="tocpaste">Colar sumário de um texto…</button></p>${isB?logSec("purchases",b)+logSec("loans",b):""}
+  ${logSec("contents",b)}<p class="tocp"><button type="button" id="tocpaste">Colar sumário de um texto…</button></p>${isB?logSec("purchases",b)+logSec("sales",{...b,sales:(b.sales&&b.sales.length)?b.sales:(b.sold?[{to:String(b.sold)}]:[])})+logSec("loans",b):""}
   <fieldset class="refs"><legend>Bibliografia (obras citadas)</legend><div id="rl"></div>
    <div class="rs"><input id="rq" placeholder="Buscar no acervo ou no catálogo para citar" aria-label="Buscar obra para citar"><div id="rr"></div></div>
    <div class="rs2"><input id="rf" placeholder="Ou digite uma referência livre" aria-label="Referência livre"><button type="button" id="rfa">Adicionar</button><button type="button" id="rnew">Cadastrar novo livro</button><button type="button" id="rcp">Copiar bibliografia</button></div>
@@ -239,7 +239,7 @@ function edit(id,store="books",base,ret){
   $("#rnew").onclick=async()=>{const id=await miniBook($("#rq").value);if(id){refs.push({k:"c:"+id});$("#rq").value="";$("#rr").innerHTML="";draw()}};
   f.onkeydown=e=>{if(e.key==="Enter"&&e.target.matches("#rf,#rq")){e.preventDefault();if(e.target.id==="rf")$("#rfa").click()}};
   $("#cx").onclick=()=>ret?paint(ret.s,ret.id):d.close();
-  $("#lk").onclick=()=>lookup(f);$("#amz").onclick=()=>amazon(f);
+  $("#lk").onclick=()=>lookup(f);$("#amz").onclick=()=>lojaLink(f);
   if(id)$("#del").onclick=async()=>{if(confirm(`Excluir “${b.title}”? Esta ação não pode ser desfeita.`)){await rq(st(store,"readwrite").delete(id));d.close();load()}};
   f.onsubmit=async e=>{e.preventDefault();if(await save(f,id,b,store,refs)===false)return;if(ret){await load();paint(ret.s,ret.id)}else{d.close();load()}};
 }
@@ -251,7 +251,7 @@ async function save(f,id,old,store,refs){
   o.tipo=o.tipo||"livro";
   o.ctags=sp(o.ctags,/,/);o.contents=$$('[data-k="contents"] .lr',f).map(r=>{const x={};$$("[data-f]",r).forEach(i=>{const v=i.value.trim();if(v)x[i.dataset.f]=v});return x}).filter(x=>x.title);if(isB){o.tags=sp(o.tags,/,/);["pages","pagesRead","rating","copies"].forEach(k=>o[k]=o[k]===""?"":Number(o[k]));
     o.signed=!!fd.get("signed");o.wish=!!fd.get("wish");
-    ["purchases","loans"].forEach(k=>o[k]=$$(`[data-k="${k}"] .lr`,f).map(r=>{const x={};$$("[data-f]",r).forEach(i=>{const v=i.value.trim();if(v)x[i.dataset.f]=i.type==="number"?Number(v):v});return x})
+    ["purchases","loans","sales"].forEach(k=>o[k]=$$(`[data-k="${k}"] .lr`,f).map(r=>{const x={};$$("[data-f]",r).forEach(i=>{const v=i.value.trim();if(v)x[i.dataset.f]=i.type==="number"?Number(v):v});return x})
       .filter(x=>Object.keys(x).some(z=>z!=="dir"&&z!=="state")))}
   else o.pages=o.pages===""?"":Number(o.pages);
   o.refs=refs;o.pubDate=normDate(o.pubDate);o.pubYear=yr(o);
@@ -260,7 +260,7 @@ async function save(f,id,old,store,refs){
   if(file&&file.size)o.cover=await uploadCover(await thumb(file));else if(cu)o.cover=cu;else if(!o.cover.startsWith("data:"))o.cover="";
   if(fd.get("rmCover"))o.cover="";
   if(o.pages&&o.pagesRead>o.pages)o.pagesRead=o.pages;
-  const m={...old,...o};if(isB){delete m.boughtDate;delete m.boughtPrice;delete m.lent}
+  const m={...old,...o};if(isB){delete m.boughtDate;delete m.boughtPrice;delete m.lent;delete m.sold}
   if(id)m.id=id;if(!isB)m.sy=1;const po=m.priceObs;delete m.priceObs;
   if(isB&&m.wish){try{await ensureCat(m)}catch(e){return toast("Para entrar na lista de desejo o livro precisa estar no catálogo, e não consegui cadastrá-lo lá: "+(e.message||e))}}
   const nid=await rq(st(store,"readwrite").put(m));if(isB){if(m.id==null)m.id=nid;await pushCat(m);if(m.catId!=null){if(po)await addPrice(m.catId,po);for(const p of m.purchases||[])await addPrice(m.catId,{...p,src:"compra"})}}else{if(m.id==null)m.id=nid;await propagate([m]);if(po)await addPrice(m.id,po)}
@@ -351,11 +351,11 @@ function paint(s,id){
   const info=[["Tradutores",E(L(r.translators))],["Organizadores / editores",E(L(r.editors))],["Ilustradores",E(L(r.illustrators))],["Outros colaboradores",E(r.contrib)],
     ["Editora",r.publisher?`<button type="button" class="lk" data-filter="publisher:${E(r.publisher)}">${E(r.publisher)}</button>`:""],["Local",E(r.city)],["Edição",E(r.edition)],["Número",E(r.number)],["Volume",E(r.volume)],["Mês",E(r.month)],["Periodicidade",E(r.periodicity)],
     ["ISSN",E(r.issn)],["Tema",E(r.theme)],["ISBN",E(r.isbn)],["Idioma",E(r.language)],["Formato",E(r.format)],
-    ["Série / volume",r.collection?"":E(r.series)],["Prateleira",E(r.shelf)],["Loja",r.buyUrl&&/^https?:/i.test(r.buyUrl)?`<a href="${E(r.buyUrl)}" target="_blank" rel="noopener noreferrer">Abrir link</a>`:""],["Fonte",E(r.src)]].map(([l,v])=>dlRow(l,v)).join("");
+    ["Série / volume",r.collection?"":E(r.series)],["Prateleira",E(r.shelf)],["Loja",r.buyUrl&&/^https?:/i.test(r.buyUrl)?`<a href="${E(r.buyUrl)}" target="_blank" rel="noopener noreferrer">Abrir na ${storeName(r.buyUrl)}</a>`:""],["Fonte",E(r.src)]].map(([l,v])=>dlRow(l,v)).join("");
   let mine="";
   if(B){const lo=(r.loans||[]).filter(x=>!x.back).map(x=>`${x.dir==="Peguei emprestado"?"Peguei emprestado de":"Emprestado a"} ${E(x.who||"?")}${x.date?" em "+fmtD(x.date):""}`).join("<br>");
     mine=[["Começou a ler",fmtD(r.start)],["Terminou de ler",fmtD(r.end)],["Páginas lidas",r.pagesRead?(r.pages?`${r.pagesRead} de ${r.pages}`:r.pagesRead):""],["Cópias",r.copies>1?r.copies:""],
-      ["Condição",E(r.condition)],["Estado na compra",E(((r.purchases||[])[0]||{}).state)],["Autografado",r.signed?"Sim":""],["Investido",spent(r)?money(spent(r)):""],["Vendido / doado",E(r.sold)],["Anotação",E(r.note)],["Empréstimo em aberto",lo]].map(([l,v])=>dlRow(l,v)).join("")}
+      ["Condição",E(r.condition)],["Estado na compra",E(((r.purchases||[])[0]||{}).state)],["Autografado",r.signed?"Sim":""],["Investido",spent(r)?money(spent(r)):""],["Presenteado por",E((r.purchases||[]).map(x=>x.gift).filter(Boolean).join(", "))],["Vendido em",E([(r.sales||[]).map(x=>[fmtD(x.date),x.to&&"para "+x.to,x.price&&"por "+money(+x.price)].filter(Boolean).join(" · ")).join(" | "),r.sold].filter(Boolean).join(" | "))],["Anotação",E(r.note)],["Empréstimo em aberto",lo]].map(([l,v])=>dlRow(l,v)).join("")}
   const grp=related(s,r),rel=grp.map(relSec).join(""),neds=(grp.find(g=>g.k==="ed2")||{l:[]}).l.length;
   const meta=[r.pages&&r.pages+" páginas",r.pubDate&&"publicado em "+fmtPub(r.pubDate),neds&&(neds+1)+" edições no catálogo"].filter(Boolean).join(" · ");
   const subj=[...sp(r.categories).map(v=>["category",v]),...[...new Set([...(B?(r.tags||[]):[]),...(r.ctags||[])])].map(v=>["tag",v])];
@@ -620,7 +620,7 @@ $("#seld").onclick=async()=>{const ids=[...sel];if(!ids.length)return toast("Sel
  await store(view==="explorar"?"catalog":"books").delMany(ids);sel.clear();selMode=false;load()};
 /* sugestões a partir do que já existe no banco */
 const uniq=f=>[...new Set([...books,...catalog].flatMap(f).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),"pt-BR"));
-const dls=()=>[["dl_authors",b=>[...sp(b.authors),...sp(b.editors)]],["dl_translators",b=>sp(b.translators)],["dl_editors",b=>[...sp(b.authors),...sp(b.editors)]],["dl_illustrators",b=>sp(b.illustrators)],["dl_categories",b=>sp(b.categories)],["dl_publisher",b=>[b.publisher]],["dl_city",b=>[b.city]],["dl_language",b=>[b.language]],["dl_ctags",b=>[...(b.tags||[]),...(b.ctags||[])]],["stores",b=>(b.purchases||[]).map(x=>x.store)],["people",b=>(b.loans||[]).map(x=>x.who)]]
+const dls=()=>[["dl_authors",b=>[...sp(b.authors),...sp(b.editors)]],["dl_translators",b=>sp(b.translators)],["dl_editors",b=>[...sp(b.authors),...sp(b.editors)]],["dl_illustrators",b=>sp(b.illustrators)],["dl_categories",b=>sp(b.categories)],["dl_publisher",b=>[b.publisher]],["dl_city",b=>[b.city]],["dl_language",b=>[b.language]],["dl_ctags",b=>[...(b.tags||[]),...(b.ctags||[])]],["stores",b=>[...(b.purchases||[]).map(x=>x.store),"Amazon","Mercado Livre","Shopee"]],["people",b=>[...(b.loans||[]).map(x=>x.who),...(b.purchases||[]).map(x=>x.gift),...(b.sales||[]).map(x=>x.to)]]]
  .map(([id,g])=>`<datalist id="${id}">${uniq(g).map(s=>`<option value="${esc(s)}">`).join("")}</datalist>`).join("");
 function wireSug(f){Object.entries({authors:";",translators:";",editors:";",illustrators:";",categories:";",tags:",",ctags:","}).forEach(([k,s])=>{const i=f.elements[k],dl=$("#"+(k==="tags"?"tagl":"dl_"+k));if(!i||!dl)return;
  const all=[...dl.options].map(o=>o.value);
@@ -740,7 +740,9 @@ function quick(){const d=$("#dlg"),APP=location.origin+location.pathname;d.class
  <textarea id="qi" rows="6" placeholder="9788527300000"></textarea><div id="scv"></div>
  <label class="ck2"><input type="checkbox" id="qw"> Adicionar à lista de desejo</label>
  <div class="ft"><button type="button" id="qs">Escanear código de barras</button><span class="sp"></span><button type="button" id="qx">Fechar</button><button type="button" id="qg" class="pri">Buscar e adicionar</button></div>
- <fieldset><legend>Pela página da loja (Amazon, Mercado Livre, Shopee)</legend><p class="m">Arraste o botão abaixo para a barra de favoritos (se você já tinha o favorito antigo, apague-o e arraste este de novo: favoritos não se atualizam sozinhos). Depois, em qualquer livro da Amazon, do Mercado Livre ou da Shopee, clique nele: os dados vão para o catálogo (você confere e salva) e depois você adiciona ao seu acervo quando quiser.</p><p><a class="chip on" href="${esc(BM(APP))}" onclick="return false">Enviar para o Catálogo (v5)</a></p></fieldset>`;
+ <fieldset><legend>Capturar direto da página da loja</legend><p class="m"><b>Funciona na Amazon, no Mercado Livre e na Shopee</b>, com o mesmo botão:</p>
+ <ol class="m stp"><li>Arraste o botão azul abaixo para a barra de favoritos do navegador (se já tinha um favorito antigo, apague-o antes).</li><li>Abra a página de um livro em uma dessas lojas.</li><li>Clique no favorito: os dados vão para o catálogo (você confere e salva) e depois você adiciona ao seu acervo quando quiser.</li></ol>
+ <p><a class="chip on" href="${esc(BM(APP))}" onclick="return false">Enviar para o Catálogo (v5)</a></p><p class="m">Lojas: <span class="chip">Amazon</span> <span class="chip">Mercado Livre</span> <span class="chip">Shopee</span></p></fieldset>`;
  d.showModal();$("#qx").onclick=()=>d.close();$("#qs").onclick=()=>scan($("#qi"));$("#qg").onclick=()=>isbnAdd($("#qi").value,$("#qw").checked)}
 $("#addi").onclick=quick;
 /* menu lateral de categorias e etiquetas */
@@ -849,7 +851,7 @@ const priceSec=(s,r)=>{const {cid,l}=priceOf(s,r);if(cid==null)return"";const ps
 function priceDlg(s,id,r){const {cid,l}=priceOf(s,r),d=$("#dlg");if(cid==null)return toast("Sincronize o livro com a biblioteca primeiro");d.className="";const ps=l.map(p=>p.price);
  d.innerHTML=`<h2>Preços — ${esc(label(r))}</h2>${ps.length?`<div class="kpis"><div class="kpi"><b>${money(ps[ps.length-1])}</b><span>Último (${fmtD(l[l.length-1].date)})</span></div><div class="kpi"><b>${money(Math.min(...ps))}</b><span>Menor</span></div><div class="kpi"><b>${money(Math.max(...ps))}</b><span>Maior</span></div><div class="kpi"><b>${money(ps.reduce((a,b)=>a+b,0)/ps.length)}</b><span>Média de ${ps.length}</span></div></div>`:'<p class="m">Nenhum preço registrado ainda.</p>'}
  ${priceSvg(l)}<div>${l.slice().reverse().map(p=>`<div class="ri"><span>${fmtD(p.date)} — <b>${money(p.price)}</b>${p.store?" · "+esc(p.store):""}${p.state?" · "+esc(p.state):""}${p.src&&p.src!=="manual"?` <span class="m">(${esc(p.src)})</span>`:""}${/^https?:\/\//i.test(p.url||"")?` · <a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">link</a>`:""}</span>${user?`<button type="button" class="dg" data-pd="${p.id}">Excluir</button>`:""}</div>`).join("")}</div>
- ${user?`<fieldset><legend>Registrar preço</legend><div class="g"><label>Data<input id="pdt" type="date" value="${today()}"></label><label>Preço (R$)<input id="ppr" type="number" step="0.01" min="0"></label><label>Loja<input id="pst" list="stores" value="Amazon"></label><label>Estado<select id="pse"><option>Novo</option><option>Seminovo</option><option>Usado</option></select></label><label class="full">Link (opcional)<input id="pur" type="url" value="${esc(r.buyUrl||"")}"></label></div></fieldset>`:'<p class="m">Entre para registrar preços.</p>'}
+ ${user?`<fieldset><legend>Registrar preço</legend><div class="g"><label>Data<input id="pdt" type="date" value="${today()}"></label><label>Preço (R$)<input id="ppr" type="number" step="0.01" min="0"></label><label>Loja<input id="pst" list="stores" value="${esc(storeName(r.buyUrl)||"Amazon")}"></label><label>Estado<select id="pse"><option>Novo</option><option>Seminovo</option><option>Usado</option></select></label><label class="full">Link (opcional)<input id="pur" type="url" value="${esc(r.buyUrl||"")}"></label></div></fieldset>`:'<p class="m">Entre para registrar preços.</p>'}
  <p class="m">O histórico é compartilhado e alimentado por compras registradas, pelo favorito da Amazon e por registros manuais; o app não consulta a Amazon sozinho.${keepaLink(r)}</p>
  <div class="ft"><span class="sp"></span><button type="button" id="pcl">Voltar</button>${user?'<button type="button" id="psv" class="pri">Registrar</button>':""}</div>`;
  d.open||d.showModal();$("#pcl").onclick=()=>showItem(s,id);
@@ -1025,7 +1027,7 @@ const tblCols=()=>{const ex=view==="explorar",c=[["title","Título",b=>label(b)]
  ["publisher","Editora",b=>b.publisher||""],["edition","Edição",b=>b.edition||""],["pubDate","Data de publicação",b=>fmtPub(b.pubDate)],["pages","Páginas",b=>b.pages||""],["isbn","ISBN",b=>b.isbn||""],["language","Idioma",b=>b.language||""],["format","Formato",b=>b.format||""],
  ["categories","Categorias",b=>sp(b.categories).join(", ")],["tags","Etiquetas",b=>[...new Set([...(b.tags||[]),...(b.ctags||[])])].join(", ")],["collection","Coleção",b=>[b.collection,b.series].filter(Boolean).join(" · ")],["city","Local",b=>b.city||""],["toc","Itens no sumário",b=>(b.contents||[]).length||""]];
  if(ex)c.push(["lastp","Último preço",b=>{const l=priceOf("c",b).l;return l.length?money(l[l.length-1].price):""}],["inmy","No meu acervo",b=>ownedOf(b)?"Sim":""]);
- else c.push(["shelf","Prateleira",b=>b.shelf||""],["status","Status",b=>b.wish||b.tipo==="revista"?"":status(b)],["price","Valor",b=>spent(b)?money(spent(b)):""],["bdate","Data da compra",b=>fmtD(pd(b))],["rating","Nota",b=>b.rating?"★".repeat(b.rating):""]);return c};
+ else c.push(["gift","Presenteado por",b=>(b.purchases||[]).map(x=>x.gift).filter(Boolean).join(", ")],["soldon","Vendido em",b=>(b.sales||[]).map(x=>fmtD(x.date)).filter(Boolean).join(", ")],["shelf","Prateleira",b=>b.shelf||""],["status","Status",b=>b.wish||b.tipo==="revista"?"":status(b)],["price","Valor",b=>spent(b)?money(spent(b)):""],["bdate","Data da compra",b=>fmtD(pd(b))],["rating","Nota",b=>b.rating?"★".repeat(b.rating):""]);return c};
 const TB=()=>Object.assign({hide:[],dens:"c",wrap:false,hl:true,ps:100},UI.tbl||{});
 let TS={k:"",d:1},TP=0;const NUMK=new Set(["pages","price","lastp"]);
 const tblSorted=(l,cols)=>{const rows=l.slice(),sc=cols.find(c=>c[0]===TS.k);if(sc)rows.sort((a,b)=>String(sc[2](a)).localeCompare(String(sc[2](b)),"pt-BR",{numeric:true})*TS.d);return rows};
@@ -1057,7 +1059,7 @@ function tocParse(txt){const kw={mapa:"Mapa",artigo:"Artigo",tabela:"Tabela / qu
 function tocPaste(f){const d=document.createElement("dialog");d.innerHTML=`<form><h2>Colar sumário</h2><p class="m">Cole o sumário (uma linha por item). Números no fim da linha, separados por pontos, tabulação ou 2 espaços, viram a página. Linhas que começam com “Mapa”, “Artigo”, “Tabela”, “Apêndice”… são classificadas automaticamente.</p><textarea id="tpt" rows="10" placeholder="Introdução ........ 7&#10;Gênesis ........ 15&#10;Mapa 1 – Canaã ........ 1450"></textarea><div class="ft"><span class="sp"></span><button type="button" id="tpx">Cancelar</button><button class="pri">Adicionar itens</button></div></form>`;
  document.body.append(d);d.showModal();const end=()=>{d.close();d.remove()};$("#tpx",d).onclick=end;d.onclose=()=>d.remove();
  $("form",d).onsubmit=e=>{e.preventDefault();const it=tocParse($("#tpt",d).value),rows=$('[data-k="contents"] .rows',f);rows.insertAdjacentHTML("beforeend",it.map(x=>logRow("contents",x)).join(""));end();toast(`${it.length} itens adicionados ao sumário`)}}
-function optInit(f){const OPT=new Set(["subtitle","illustrators","city","sold","copies","rereads","pagesRead","start","end","buyUrl"]),g=$("#gf",f);let n=0;
+function optInit(f){const OPT=new Set(["subtitle","illustrators","city","sold","copies","rereads","pagesRead","start","end"]),g=$("#gf",f);let n=0;
  $$("label[data-w]",f).forEach(l=>{const i=l.querySelector("[name]");if(i&&OPT.has(i.name)&&!String(i.value||"").trim()){l.classList.add("opt");n++}});
  const b=$("#optb",f);if(!n){b.hidden=true;return}b.textContent=`Mostrar campos opcionais (${n})`;
  b.onclick=()=>{const h=g.classList.toggle("hideopt");b.textContent=h?`Mostrar campos opcionais (${n})`:"Ocultar campos opcionais"}}
@@ -1078,6 +1080,21 @@ function exportEditoras(){const pm=[...pubMap().values()].sort((a,b)=>norm(a.nam
   pm.map(p=>{const ys=p.items.map(e=>parseInt(e.r.pubDate)).filter(Boolean),au=new Set(p.items.flatMap(e=>sp(e.r.authors).map(akey)));
    return [p.name,p.items.length,...(user?[p.items.filter(e=>e.s==="b"&&!e.r.wish).length]:[]),au.size,ys.length?Math.min(...ys):"",ys.length?Math.max(...ys):""]}))}
 $("#main").addEventListener("click",e=>{if(e.target.id==="auexp")exportAutores();else if(e.target.id==="puexp")exportEditoras()});
+
+/* ---------- Link de loja: Mercado Livre e Shopee ---------- */
+const storeName=u=>{try{const h=new URL(u).hostname;return /amazon\.|amzn\./i.test(h)?"Amazon":/mercadoli[vb]re\./i.test(h)?"Mercado Livre":/shopee\./i.test(h)?"Shopee":h.replace(/^www\./,"")}catch{return""}};
+function slugOf(u){let x;try{x=new URL(u)}catch{return null}const h=x.hostname,seg=x.pathname.split("/").filter(Boolean);let s="",st="";
+ if(/mercadoli[vb]re\./i.test(h)){st="Mercado Livre";if(/^produto\./i.test(h)&&seg[0])s=seg[0].replace(/^MLB-?\d+-?/i,"").replace(/-?_JM.*$/i,"");else{const i=seg.findIndex(z=>/^(p|up)$/i.test(z));s=i>0?seg[0]:(seg[0]||"")}}
+ else if(/shopee\./i.test(h)){st="Shopee";s=(seg[seg.length-1]||"").replace(/-i\.\d+\.\d+.*$/i,"")}else return null;
+ try{s=decodeURIComponent(s)}catch{}return {st,s:s.replace(/[-_+]+/g," ").replace(/\s+/g," ").trim()}}
+async function lojaLink(f){const u=f.elements.buyUrl.value.trim();if(!u){f.elements.buyUrl.focus();return toast("Cole o link da loja no campo “Link da loja”")}
+ if(/amazon\.|amzn\./i.test(u))return amazon(f);const p=slugOf(u);
+ if(!p)return toast("Link não reconhecido. Use links da Amazon, do Mercado Livre ou da Shopee.");
+ if(!p.s||/^(p|up)$/i.test(p.s))return toast(`Não consegui identificar o livro nesse link do ${p.st}. Use o favorito “Enviar para o Catálogo” direto na página, ou o ISBN.`);
+ const box=$("#amzr");box.innerHTML="";toast(`Buscando “${p.s.slice(0,40)}”…`);
+ try{const its=(await PROV.google.q(p.s,false)).slice(0,6);if(!its.length)return toast("Nada encontrado para esse link. Use o favorito direto na página da loja.");
+  box.innerHTML=`<p class="m">Escolha o livro certo (o ${p.st} não permite ler a página daqui):</p>`+its.map((x,i)=>`<button type="button" data-pk="${i}">${esc(x.title)} <span class="m">— ${esc(x.authors)} ${esc(fmtPub(x.pubDate))}</span></button>`).join("");
+  box.onclick=e=>{const t=e.target.closest("[data-pk]");if(t){fillForm(f,its[+t.dataset.pk]);box.innerHTML="";toast("Dados preenchidos. Confira antes de salvar.")}}}catch{toast("Não consegui buscar. Verifique a conexão.")}}
 
 /* ---------- Login e inicialização ---------- */
 const authBox=(msg,err)=>{$("#auth").hidden=false;$("#am").textContent=msg||"";$("#ae").textContent=err||""};

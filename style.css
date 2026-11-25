@@ -308,3 +308,5 @@ nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
 @media (max-width:640px){.hb{grid-template-columns:minmax(70px,120px) minmax(0,1fr) auto}}
 
 .h2row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.h2row h2{margin:26px 0 8px}
+
+.stp{margin:6px 0 10px;padding-left:20px}.stp li{margin:2px 0}
