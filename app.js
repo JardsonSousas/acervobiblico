@@ -739,11 +739,11 @@ function quick(){const d=$("#dlg"),APP=location.origin+location.pathname;d.class
  d.innerHTML=`<h2>Adicionar livros rápido</h2><p class="m">Digite ou escaneie os ISBNs (um por linha). O app procura no catálogo compartilhado, na BrasilAPI (CBL e Mercado Editorial), no Google Livros e na Open Library. O que não for achado entra só com o ISBN, para você completar.</p>
  <textarea id="qi" rows="6" placeholder="9788527300000"></textarea><div id="scv"></div>
  <label class="ck2"><input type="checkbox" id="qw"> Adicionar à lista de desejo</label>
- <div class="ft"><button type="button" id="qs">Escanear código de barras</button><span class="sp"></span><button type="button" id="qx">Fechar</button><button type="button" id="qg" class="pri">Buscar e adicionar</button></div>
+ <div class="ft"><button type="button" id="qs">Escanear código de barras</button><button type="button" id="qt">Lista de títulos…</button><span class="sp"></span><button type="button" id="qx">Fechar</button><button type="button" id="qg" class="pri">Buscar e adicionar</button></div>
  <fieldset><legend>Capturar direto da página da loja</legend><p class="m"><b>Funciona na Amazon, no Mercado Livre e na Shopee</b>, com o mesmo botão:</p>
  <ol class="m stp"><li>Arraste o botão azul abaixo para a barra de favoritos do navegador (se já tinha um favorito antigo, apague-o antes).</li><li>Abra a página de um livro em uma dessas lojas.</li><li>Clique no favorito: os dados vão para o catálogo (você confere e salva) e depois você adiciona ao seu acervo quando quiser.</li></ol>
  <p><a class="chip on" href="${esc(BM(APP))}" onclick="return false">Enviar para o Catálogo (v5)</a></p><p class="m">Lojas: <span class="chip">Amazon</span> <span class="chip">Mercado Livre</span> <span class="chip">Shopee</span></p></fieldset>`;
- d.showModal();$("#qx").onclick=()=>d.close();$("#qs").onclick=()=>scan($("#qi"));$("#qg").onclick=()=>isbnAdd($("#qi").value,$("#qw").checked)}
+ d.showModal();$("#qx").onclick=()=>d.close();$("#qs").onclick=()=>scan($("#qi"));$("#qt").onclick=quickTitles;$("#qg").onclick=()=>isbnAdd($("#qi").value,$("#qw").checked)}
 $("#addi").onclick=quick;
 /* menu lateral de categorias e etiquetas */
 let sideOn=innerWidth>=900;
@@ -1095,6 +1095,33 @@ async function lojaLink(f){const u=f.elements.buyUrl.value.trim();if(!u){f.eleme
  try{const its=(await PROV.google.q(p.s,false)).slice(0,6);if(!its.length)return toast("Nada encontrado para esse link. Use o favorito direto na página da loja.");
   box.innerHTML=`<p class="m">Escolha o livro certo (o ${p.st} não permite ler a página daqui):</p>`+its.map((x,i)=>`<button type="button" data-pk="${i}">${esc(x.title)} <span class="m">— ${esc(x.authors)} ${esc(fmtPub(x.pubDate))}</span></button>`).join("");
   box.onclick=e=>{const t=e.target.closest("[data-pk]");if(t){fillForm(f,its[+t.dataset.pk]);box.innerHTML="";toast("Dados preenchidos. Confira antes de salvar.")}}}catch{toast("Não consegui buscar. Verifique a conexão.")}}
+
+/* ---------- Adicionar vários por lista de títulos ---------- */
+const tokens=s=>norm(s).replace(/[^a-z0-9 ]/g," ").split(/\s+/).filter(w=>w.length>2);
+const simil=(a,b)=>{const A=tokens(a),B=new Set(tokens(b));return A.length?A.filter(w=>B.has(w)).length/A.length:0};
+const parseLine=s=>{const m=s.split(/\s+[-–—|]\s+|;|\t/);return {raw:s,title:m[0].trim(),author:(m[1]||"").trim()}};
+async function findTitle(l){let r=[];try{r=await PROV.google.q(l.author?`intitle:"${l.title}" inauthor:"${l.author}"`:l.title,true)}catch{}
+ if(!r.length){try{r=await PROV.google.q(l.title+(l.author?" "+l.author:""),false)}catch{}}return r.slice(0,6)}
+async function addItems(items,dest){const arr=[],links=[];let made=0,had=0,dup=0;
+ for(const it of items){let c=catalog.find(x=>(it.isbn&&digits(x.isbn)&&digits(x.isbn)===digits(it.isbn))||same(x)===same({tipo:"livro",...it}));
+  if(c)had++;else{const n={tipo:"livro",added:today(),format:"Capa comum",edition:"1ª ed.",language:"Pt-Br",sy:1,...it};n.pubDate=normDate(n.pubDate||"");n.pubYear=yr(n);if(/^(pt|por)/i.test(n.language||""))n.language="Pt-Br";
+   try{n.id=await store("catalog").add(n);catalog.push(n);c=n;made++;const cd=catalog.find(x=>x!==n&&workKey(x)===workKey(n)&&wk(x)!==wk(n));if(cd)links.push([cd,n])}catch(e){toast("Não consegui cadastrar “"+it.title+"”: "+(e.message||e));continue}}
+  if(dest!=="catalog"){if(ownedOf(c)){dup++;continue}arr.push(toBook(c,{wish:dest==="wish"}))}}
+ if(arr.length)await store("books").addMany(arr);for(const pr of links)await linkEditions(pr,true);$("#dlg").close();await load();
+ toast(`${made} novo(s) no catálogo${had?`, ${had} já estavam`:""}${dest!=="catalog"?`; ${arr.length} adicionado(s) ${dest==="wish"?"à lista de desejo":"ao seu acervo"}${dup?` (${dup} você já tinha)`:""}`:""}${links.length?`; ${links.length} vinculado(s) como outra edição`:""}.`)}
+function quickTitles(){const d=$("#dlg");d.className="";
+ d.innerHTML=`<h2>Adicionar vários por lista de títulos</h2><p class="m">Cole um título por linha. Se quiser, acrescente o autor depois de “ - ” ou “;” (ex.: <i>Teologia Sistemática - Wayne Grudem</i>). O app procura cada livro e você confere antes de adicionar.</p>
+ <textarea id="qtl" rows="8" placeholder="Teologia Sistemática - Wayne Grudem&#10;Cristianismo Puro e Simples&#10;Comentário Bíblico Mateus"></textarea><div class="ft"><span class="sp"></span><button type="button" id="qtx">Fechar</button><button type="button" id="qts" class="pri">Buscar livros</button></div><div id="qtr"></div>`;
+ if(!d.open)d.showModal();$("#qtx").onclick=()=>d.close();
+ $("#qts").onclick=async()=>{const lines=[...new Set($("#qtl").value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean))].slice(0,200).map(parseLine);if(!lines.length)return toast("Cole ao menos um título");
+  $("#qts").disabled=true;const out=[];let i=0;const worker=async()=>{while(i<lines.length){const k=i++;toast(`Buscando ${k+1} de ${lines.length}…`);out[k]={l:lines[k],c:await findTitle(lines[k])}}};await Promise.all([worker(),worker(),worker()]);
+  const sc=o=>o.c[0]?simil(o.l.title,o.c[0].title+" "+(o.c[0].subtitle||"")):0;
+  $("#qtl").hidden=true;$("#qts").hidden=true;$("#qtr").innerHTML=`<p class="m">Confira cada linha. “Provável” = título bem parecido; em “conferir”, escolha o livro certo na lista.</p>
+  ${out.map((o,k)=>{const s=sc(o),def=!o.c.length||s<.34?"t":"0";return `<div class="qrow"><div><b>${esc(o.l.raw)}</b> ${!o.c.length?'<span class="chip">não achei</span>':s>=.6?'<span class="chip on">provável</span>':'<span class="chip">conferir</span>'}</div><select data-qk="${k}">${o.c.map((x,j)=>`<option value="${j}" ${def==="0"&&j===0?"selected":""}>${esc(x.title)} — ${esc(x.authors)} (${esc(yr(x))}) ${esc(x.publisher)}</option>`).join("")}<option value="t" ${def==="t"?"selected":""}>Criar só com o título digitado</option><option value="x">Ignorar esta linha</option></select></div>`}).join("")}
+  <fieldset><legend>Adicionar em</legend><label class="ck2"><input type="radio" name="qd" value="catalog" checked> Só no catálogo</label> <label class="ck2"><input type="radio" name="qd" value="owned"> Meu acervo</label> <label class="ck2"><input type="radio" name="qd" value="wish"> Lista de desejo</label></fieldset>
+  <div class="ft"><span class="sp"></span><button type="button" id="qty" class="pri">Adicionar selecionados</button></div>`;
+  $("#qty").onclick=async()=>{const items=out.map((o,k)=>{const v=$(`[data-qk="${k}"]`,d).value;if(v==="x")return null;if(v==="t")return {title:o.l.title,authors:o.l.author};const x={...o.c[+v]};delete x.src;return x}).filter(Boolean);
+   if(!items.length)return toast("Nenhuma linha selecionada");$("#qty").disabled=true;await addItems(items,d.querySelector("input[name=qd]:checked").value)}}}
 
 /* ---------- Login e inicialização ---------- */
 const authBox=(msg,err)=>{$("#auth").hidden=false;$("#am").textContent=msg||"";$("#ae").textContent=err||""};
