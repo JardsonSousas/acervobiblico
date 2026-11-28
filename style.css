@@ -312,3 +312,6 @@ nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
 .stp{margin:6px 0 10px;padding-left:20px}.stp li{margin:2px 0}
 
 .qrow{margin:10px 0;padding:8px 0;border-bottom:1px solid var(--line)}.qrow select{width:100%;margin-top:4px}
+
+.hero{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 18px}.hero .gf{margin:10px 0 0}
+.homeq{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.kpis{margin:0 0 18px}
