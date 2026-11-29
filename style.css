@@ -315,3 +315,13 @@ nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
 
 .hero{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 18px}.hero .gf{margin:10px 0 0}
 .homeq{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.kpis{margin:0 0 18px}
+
+/* ---------- abas, leitura e início ---------- */
+.tabs2{display:flex;border-bottom:1px solid var(--line);margin:14px 0}.tabs2 button{flex:1;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px;color:var(--mute)}
+.tabs2 button.on{border-color:var(--acc);color:var(--ink);font-weight:600}
+.rtimer{text-align:center;margin:10px 0 14px}.rtc{font:700 2.8rem ui-monospace,Consolas,monospace;letter-spacing:.02em}.rtb{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.rh{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)}
+.rcard{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 10px}
+.rcv{width:72px;flex:none;cursor:pointer}.rcv img,.rcv .nocover{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:5px;display:block}.rci{flex:1;min-width:0}.rci .homeq{margin-top:6px}
+.rbanner{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff7e0;border:1px solid #e8cf86;border-radius:10px;padding:10px 12px;margin:0 0 14px}
+.hh{margin:6px 0 8px;font-size:1.05rem}
