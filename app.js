@@ -171,7 +171,7 @@ const FIELDS=[["tipo","Tipo","select",["livro","revista"]],["isbn","ISBN","text"
 ["format","Formato","select",["","Capa comum","Capa dura","Brochura","Bolso","E-book","Audiolivro","Impressa","Digital (PDF)"]],["collection","Coleção (ex.: Comentário Bíblico Expositivo)","text","full","collections","l"],["series","Volume / nº na coleção","text","","","l"],
 ["readState","Status de leitura (vazio = automático pelas datas e páginas)","select",["","Não lido","Lendo","Lido","Pausado","Desisti"],"","lrp"],["shelf","Prateleira","text","","shelves","lrp"],["tags","Minhas etiquetas (só no meu acervo; separe com vírgula)","text","","tagl","lrp"],
 ["rating","Classificação (0 a 5)","select",["0","1","2","3","4","5"],"","lrp"],["pagesRead","Páginas lidas","number","","","lrp"],["start","Começou a ler em","date","","","lrp"],["end","Terminou de ler em","date","","","lrp"],
-["copies","Número de cópias","number","","","lrp"],["added","Adicionado em","date","","","lrp"],
+["copies","Exemplares neste registro (cópias que você tem ou teve)","number","","","lrp"],["added","Adicionado em","date","","","lrp"],
 ["description","Descrição","textarea","full"],["review","Avaliação / resenha","textarea","full","","lrp"],["rereads","Releituras (uma por linha: início – fim)","textarea","full","","lrp"],
 ["ctags","Etiquetas do catálogo (valem para todos; separe com vírgula)","text","full","dl_ctags"],
 ["buyUrl","Link da loja (Amazon, Mercado Livre, Shopee…)","url","full","","l"],
@@ -257,7 +257,7 @@ async function save(f,id,old,store,refs){
       .filter(x=>Object.keys(x).some(z=>z!=="dir"&&z!=="state"&&z!=="kind")))}
   else o.pages=o.pages===""?"":Number(o.pages);
   o.refs=refs;o.pubDate=normDate(o.pubDate);o.pubYear=yr(o);
-  if(!id&&!old._dup&&(isB?books:catalog).some(b=>same(b)===same(o)&&!(digits(b.isbn)&&digits(o.isbn)&&digits(b.isbn)!==digits(o.isbn)))&&!confirm("Este item já está cadastrado. Adicionar mesmo assim?"))return false;
+  if(!id&&!old._dup&&(isB?books:catalog).some(b=>same(b)===same(o)&&!(digits(b.isbn)&&digits(o.isbn)&&digits(b.isbn)!==digits(o.isbn)))&&!confirm("Você já tem este livro. Adicionar como outro exemplar?"))return false;
   o.cover=old.cover||"";const file=fd.get("coverFile");
   if(file&&file.size)o.cover=await uploadCover(await thumb(file));else if(cu)o.cover=cu;else if(!o.cover.startsWith("data:"))o.cover="";
   if(fd.get("rmCover"))o.cover="";
@@ -308,7 +308,7 @@ const fmtD=d=>{const m=String(d||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?
 const volTxt=v=>/^\d+$/.test(String(v).trim())?"Vol. "+String(v).trim():String(v);
 const L=v=>sp(v).join(", ");
 /* tudo o que existe: acervo + lista de desejo + catálogo (sem repetir o que já está no acervo) */
-const everything=()=>[...books.map(r=>({s:"b",r})),...catalog.filter(c=>!ownedOf(c)).map(r=>({s:"c",r}))];
+const everything=()=>[...books.filter(b=>!isGone(b)).map(r=>({s:"b",r})),...catalog.filter(c=>!ownedOf(c)).map(r=>({s:"c",r}))];
 const byTitle=(x,y)=>String(x.r.title).localeCompare(String(y.r.title),"pt-BR",{numeric:true});
 const vnum=e=>parseFloat((String(e.r.series||"").match(/\d+(?:[.,]\d+)?/)||[""])[0].replace(",","."))||1e9;
 const byVol=(x,y)=>vnum(x)-vnum(y)||byTitle(x,y);
@@ -405,6 +405,7 @@ async function popClick(e){
   if(a==="unlink"){if(need()&&confirm("Desvincular este item das outras edições?")){await unlinkEdition(r);paint(s,id)}return}
   if(a==="read")return readDlg(id);
   if(a==="sell")return sellDlg(r);
+  if(a==="mergecopies"){await mergeCopies(r);return paint(s,id)}
   if(a==="restore"){if(confirm("Voltar este livro ao acervo? Os registros de venda/doação serão removidos.")){r.sales=[];r.sold="";await saveBook(r);await load();paint(s,id)}return}
   if(a==="dup")return dupItem(s,r);
   if(a==="readnote")return readDlg(id,true);
@@ -836,7 +837,7 @@ function auDlg(k){const p=personMap().get(k)||{name:k,items:[]},i=auInfo(k),d=$(
 $("#main").addEventListener("click",e=>{const t=e.target.closest("[data-au]");if(t)auDlg(t.dataset.au)});
 function related(s,r){const me=wk(r),mine=s==="c"?ownedOf(r):null,out=[],rest=everything().filter(e=>e.r!==r&&e.r!==mine&&wk(e.r)!==me),rev=r.tipo==="revista";
  if(rev){const t=norm(r.title),l=rest.filter(e=>e.r.tipo==="revista"&&norm(e.r.title)===t).sort(byEdition);if(l.length)out.push({h:`Outras edições de ${r.title}`,l,k:"ed"})}
- else{const eds=everything().filter(e=>e.r!==r&&e.r!==mine&&wk(e.r)===me).sort(byEdition);if(eds.length)out.push({h:"Outras edições",l:eds,k:"ed2"})}
+ else{const cidOf=(x,sx)=>sx==="b"?x.catId:x.id,myc=cidOf(r,s),eds=everything().filter(e=>e.r!==r&&e.r!==mine&&wk(e.r)===me&&same(e.r)!==same(r)&&!(myc!=null&&cidOf(e.r,e.s)===myc)).sort(byEdition);if(eds.length)out.push({h:"Outras edições",l:eds,k:"ed2"})}
  const seen=new Set(),pp=x=>[...sp(x.authors),...sp(x.editors),...sp(x.translators),...sp(x.illustrators)];
  [...sp(r.authors),...sp(r.editors)].forEach(a=>{const k=akey(a);if(!k||seen.has(k)||seen.size>=4)return;seen.add(k);
   const l=rest.filter(e=>!(rev&&e.r.tipo==="revista"&&norm(e.r.title)===norm(r.title))&&pp(e.r).some(x=>akey(x)===k)).sort(byTitle);
@@ -1209,8 +1210,8 @@ const rtMs=t=>t?(t.acc||0)+(t.t0?Date.now()-t.t0:0):0,fmtT=ms=>{const s=Math.flo
 const saveBook=async b=>{try{await store("books").put(b)}catch(e){toast("Não consegui salvar: "+(e.message||e))}};
 async function markRead(b,date){b.readState="Lido";if(b.pages)b.pagesRead=b.pages;if(date)b.end=date;await saveBook(b)}
 function myPanel(r,mine){if(r.wish)return `<section class="ppsec"><p class="m">Este livro está na lista de desejo. Quando tiver o livro, use “Já tenho: mover para o acervo” para registrar leitura, compra e outras informações.</p></section>`;
- const st=status(r),ss=r.sessions||[],ns=(r.notes||[]).slice().sort((a,b)=>(b.id||0)-(a.id||0)),min=ss.reduce((a,x)=>a+(+x.min||0),0);
- return `${isGone(r)?`<section class="ppsec"><p><b>Este livro saiu do acervo</b> (${esc((r.sales||[]).map(x=>[x.kind||"Vendido",fmtD(x.date),x.to&&"para "+x.to].filter(Boolean).join(" · ")).join(" | "))}).</p><div class="homeq"><button type="button" class="pri" data-act="restore">Voltar ao acervo</button></div></section>`:""}<section class="ppsec"><h3>Leitura</h3><p><span class="chip on">${st}</span> ${r.pages?`pág. <b>${r.pagesRead||0}</b> / ${r.pages}`:(r.pagesRead?`pág. ${r.pagesRead}`:"")}</p>${r.pages||r.pagesRead||st==="Lido"?`<div class="bar"><i style="width:${prog(r)}%"></i></div>`:""}
+ const cp=copiesInfo(r),st=status(r),ss=r.sessions||[],ns=(r.notes||[]).slice().sort((a,b)=>(b.id||0)-(a.id||0)),min=ss.reduce((a,x)=>a+(+x.min||0),0);
+ return `${isGone(r)?`<section class="ppsec"><p><b>Este livro saiu do acervo</b> (${esc((r.sales||[]).map(x=>[x.kind||"Vendido",fmtD(x.date),x.to&&"para "+x.to].filter(Boolean).join(" · ")).join(" | "))}).</p><div class="homeq"><button type="button" class="pri" data-act="restore">Voltar ao acervo</button></div></section>`:""}${cp}<section class="ppsec"><h3>Leitura</h3><p><span class="chip on">${st}</span> ${r.pages?`pág. <b>${r.pagesRead||0}</b> / ${r.pages}`:(r.pagesRead?`pág. ${r.pagesRead}`:"")}</p>${r.pages||r.pagesRead||st==="Lido"?`<div class="bar"><i style="width:${prog(r)}%"></i></div>`:""}
   <div class="homeq"><button type="button" class="pri" data-act="read">⏱ Ler agora</button><button type="button" data-act="sell">Vendi ou doei</button><button type="button" data-act="readnote">Nota da leitura</button>${st==="Lido"?'<button type="button" data-act="unread">Marcar como não lido</button>':'<button type="button" data-act="markread">Marcar como lido</button>'}</div>
   <p class="m">${ss.length} sessão(ões) · ${hm(min)} · ${ns.length} nota(s)</p>${ns.slice(0,3).map(n=>`<p class="ref"><b>${n.page?"pág. "+esc(n.page)+": ":""}</b>${esc(n.text)}</p>`).join("")}${ns.length>3?`<button type="button" class="lk" data-act="read">Ver todas as notas e sessões</button>`:""}</section>
   ${mine?`<section class="ppsec"><h3>Meu exemplar</h3><dl class="ppdl">${mine}</dl></section>`:""}${r.review?`<section class="ppsec"><h3>Minha resenha</h3><p class="desc">${esc(r.review)}</p></section>`:""}`}
@@ -1251,18 +1252,29 @@ function formTabs(f){const ft=f.querySelector(":scope > .ft");if(!ft)return;cons
 /* ---------- Vendidos e doados, duplicar, botões flutuantes ---------- */
 const lastSale=b=>(b.sales||[]).slice().sort((x,y)=>String(y.date||"").localeCompare(String(x.date||"")))[0]||{};
 let SQ2="";
-function vSaidos(){const g=books.filter(isGone),rows=g.flatMap(b=>(b.sales||[]).slice(0,1).length?[b]:[b]),sv=g.flatMap(b=>b.sales||[]).filter(x=>(x.kind||"Vendido")==="Vendido"),dn=g.flatMap(b=>b.sales||[]).filter(x=>x.kind==="Doado");
- $("#main").innerHTML=`<h2 style="margin-top:0">Vendidos e doados</h2><p class="m">Livros que saíram do seu acervo. Para trazer um de volta, abra o livro, aba “Minhas informações”, e use “Voltar ao acervo”.</p>
- <div class="kpis"><div class="kpi"><b>${sv.length}</b><span>Vendidos</span></div><div class="kpi"><b>${dn.length}</b><span>Doados</span></div><div class="kpi"><b>${money(sv.reduce((a,x)=>a+(+x.price||0),0))}</b><span>Recebido nas vendas</span></div></div>
+function saidasList(){const out=[];books.filter(b=>!b.wish).forEach(b=>{const n=Math.max(1,+b.copies||1),rows=b.sales||[];rows.forEach((x,i)=>out.push({b,x,i,rem:Math.max(0,n-rows.length)}));if(!rows.length&&b.sold)out.push({b,x:{kind:"Vendido/doado",to:String(b.sold)},i:-1,rem:0})});return out}
+function vSaidos(){const all=saidasList(),sv=all.filter(o=>(o.x.kind||"Vendido")==="Vendido"),dn=all.filter(o=>o.x.kind==="Doado");
+ $("#main").innerHTML=`<h2 style="margin-top:0">Vendidos e doados</h2><p class="m">Cada venda ou doação aparece em uma linha. Se você tinha mais de um exemplar, só o exemplar vendido sai do acervo.</p>
+ <div class="kpis"><div class="kpi"><b>${sv.length}</b><span>Vendidos</span></div><div class="kpi"><b>${dn.length}</b><span>Doados</span></div><div class="kpi"><b>${money(sv.reduce((a,o)=>a+(+o.x.price||0),0))}</b><span>Recebido nas vendas</span></div></div>
  <input id="sq2" type="search" placeholder="Buscar por título, autor ou para quem" value="${esc(SQ2)}" style="margin:12px 0"><div id="sl2"></div>`;
- const draw=()=>{const q=norm(SQ2),l=rows.filter(b=>!q||norm([b.title,b.authors,(b.sales||[]).map(x=>x.to).join(" ")].join(" ")).includes(q)).sort((a,b)=>String(lastSale(b).date||"").localeCompare(String(lastSale(a).date||"")));
-  $("#sl2").innerHTML=l.length?`<div class="tbw"><table class="tbl tbx dn"><thead><tr><th>Capa</th><th>Título</th><th>Autores</th><th>Tipo</th><th>Data</th><th>Para</th><th class="num">Preço</th></tr></thead><tbody>${l.map(b=>{const s=lastSale(b);return `<tr data-id="${b.id}" tabindex="0"><td class="tc">${b.cover?`<img src="${esc(b.cover)}" referrerpolicy="no-referrer" loading="lazy" alt="">`:""}</td><td>${esc(label(b))}</td><td>${esc(sp(b.authors).map(nice).join(", "))}</td><td>${esc(s.kind||(b.sold?"Vendido/doado":"Vendido"))}</td><td>${fmtD(s.date)||"—"}</td><td>${esc(s.to||(b.sold?String(b.sold):""))||"—"}</td><td class="num">${s.price?money(+s.price):"—"}</td></tr>`}).join("")}</tbody></table></div>`:'<div class="empty">Nenhum livro vendido ou doado.</div>'};
+ const draw=()=>{const q=norm(SQ2),l=all.filter(o=>!q||norm([o.b.title,o.b.authors,o.x.to].join(" ")).includes(q)).sort((a,b)=>String(b.x.date||"").localeCompare(String(a.x.date||"")));
+  $("#sl2").innerHTML=l.length?`<div class="tbw"><table class="tbl tbx dn"><thead><tr><th>Capa</th><th>Título</th><th>Tipo</th><th>Data</th><th>Para</th><th class="num">Preço</th><th>Situação</th><th></th></tr></thead><tbody>${l.map(o=>`<tr><td class="tc">${o.b.cover?`<img src="${esc(o.b.cover)}" referrerpolicy="no-referrer" loading="lazy" alt="">`:""}</td><td><button type="button" class="lk" data-ob="${o.b.id}">${esc(label(o.b))}</button></td><td>${esc(o.x.kind||"Vendido")}</td><td>${fmtD(o.x.date)||"—"}</td><td>${esc(o.x.to||"")||"—"}</td><td class="num">${o.x.price?money(+o.x.price):"—"}</td><td>${o.rem?`Restam ${o.rem} no acervo`:"Saiu do acervo"}</td><td>${o.i>=0?`<button type="button" class="lk dg" data-undo="${o.b.id}:${o.i}">desfazer</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:'<div class="empty">Nenhuma venda ou doação registrada.</div>'};
  draw();$("#sq2").oninput=e=>{SQ2=e.target.value;draw()}}
+$("#main").addEventListener("click",async e=>{const ob=e.target.closest("[data-ob]");if(ob)return showItem("b",+ob.dataset.ob);
+ const u=e.target.closest("[data-undo]");if(!u||!confirm("Desfazer esta venda/doação? O exemplar volta ao acervo."))return;const [id,i]=u.dataset.undo.split(":").map(Number),b=books.find(x=>x.id===id);if(!b)return;b.sales=(b.sales||[]).filter((_,k)=>k!==i);await saveBook(b);await load();toast("Venda desfeita")});
+/* exemplares: cópias do mesmo livro (não são edições diferentes) */
+const copiesOf=r=>books.filter(b=>b!==r&&!b.wish&&((b.catId!=null&&b.catId===r.catId)||same(b)===same(r)));
+function copiesInfo(r){if(r.wish)return"";const n=Math.max(1,+r.copies||1),sold=(r.sales||[]).length,others=copiesOf(r);if(n<2&&!sold&&!others.length)return"";
+ return `<section class="ppsec"><h3>Exemplares</h3><p>${n>1||sold?`Neste registro: <b>${Math.max(0,n-sold)}</b> no acervo de ${n}${sold?` (${sold} vendido(s) ou doado(s))`:""}.`:""}</p>
+ ${others.length?`<p class="m">Você tem outros registros deste mesmo livro (são exemplares, não edições diferentes):</p>${others.map(o=>`<p class="ref"><button type="button" class="lk" data-open="b:${o.id}">${esc(label(o))}</button> <span class="m">— ${isGone(o)?"vendido/doado":status(o)}${pd(o)?" · "+fmtD(pd(o)):""}</span></p>`).join("")}${others.some(o=>!isGone(o))?'<div class="homeq"><button type="button" data-act="mergecopies">Unir exemplares em um só registro</button></div>':""}`:""}</section>`}
+async function mergeCopies(r){const os=copiesOf(r).filter(o=>!isGone(o));if(!os.length)return;if(!confirm(`Unir ${os.length+1} registros em um só (exemplares: ${os.reduce((a,o)=>a+Math.max(1,+o.copies||1),Math.max(1,+r.copies||1))})? Compras, vendas, empréstimos, notas e sessões serão somados e os registros duplicados removidos.`))return;
+ let n=Math.max(1,+r.copies||1);for(const o of os){n+=Math.max(1,+o.copies||1);["purchases","sales","loans","notes","sessions"].forEach(k=>{if((o[k]||[]).length)r[k]=[...(r[k]||[]),...o[k]]})}
+ r.copies=n;await saveBook(r);await store("books").delMany(os.map(o=>o.id));await load();toast("Exemplares unidos")}
 function sellDlg(r){const d=$("#dlg");d.className="";
  d.innerHTML=`<h2>Vendi ou doei</h2><p class="m">${esc(label(r))}</p><div class="g"><label>Tipo<select id="sk"><option>Vendido</option><option>Doado</option></select></label><label>Data<input type="date" id="sd" value="${today()}"></label><label class="full">Nome (para quem)<input id="sn" list="people"></label><label>Preço (R$)<input type="number" id="sp" step="0.01" min="0"></label></div>
- <p class="m">O livro sai do acervo e vai para a aba “Vendidos e doados”. Você pode trazê-lo de volta depois.</p><div class="ft"><span class="sp"></span><button type="button" id="sx">Cancelar</button><button type="button" id="sv" class="pri">Confirmar</button></div>`;
+ <p class="m">${(()=>{const n=Math.max(1,+r.copies||1)-(r.sales||[]).length;return n>1?`Este registro tem ${n} exemplares. Só um exemplar sairá do acervo e o livro continua nele.`:"O livro sai do acervo e vai para a aba “Vendidos e doados”. Você pode trazê-lo de volta depois."})()}</p><div class="ft"><span class="sp"></span><button type="button" id="sx">Cancelar</button><button type="button" id="sv" class="pri">Confirmar</button></div>`;
  if(!d.open)d.showModal();$("#sx").onclick=()=>showItem("b",r.id);
- $("#sv").onclick=async()=>{const x={kind:$("#sk").value,date:$("#sd").value||today()};if($("#sn").value.trim())x.to=$("#sn").value.trim();if(+$("#sp").value>0)x.price=+$("#sp").value;r.sales=[...(r.sales||[]),x];r.sold="";await saveBook(r);d.close();await load();toast("Movido para Vendidos e doados")}}
+ $("#sv").onclick=async()=>{const x={id:Date.now(),kind:$("#sk").value,date:$("#sd").value||today()};if($("#sn").value.trim())x.to=$("#sn").value.trim();if(+$("#sp").value>0)x.price=+$("#sp").value;r.sales=[...(r.sales||[]),x];r.sold="";await saveBook(r);d.close();await load();const rem=Math.max(0,Math.max(1,+r.copies||1)-r.sales.length);toast(rem?`Registrado em Vendidos e doados. Resta(m) ${rem} exemplar(es) no acervo.`:"Movido para Vendidos e doados")}}
 function dupItem(s,r){if(!need())return;const b={...r};["id","catId","sy"].forEach(k=>delete b[k]);
  if(s==="b"){["work","readState","pagesRead","start","end","rating","review","rereads","sessions","notes","sales","loans","sold","signed","detach"].forEach(k=>delete b[k]);b.purchases=[{}];b.copies=1;b.wish=false}
  b.added=today();b._dup=true;toast("Ajuste o que for diferente (título, edição, ISBN…) e salve.");edit(null,s==="b"?"books":"catalog",b)}
