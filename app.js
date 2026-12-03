@@ -58,11 +58,12 @@ const status=b=>RS.includes(b.readState)?b.readState:b.end?"Lido":b.pagesRead>0?
 const prog=b=>status(b)==="Lido"?100:b.pages&&b.pagesRead?Math.min(100,Math.round(b.pagesRead/b.pages*100)):0;
 const spent=b=>(b.purchases||[]).reduce((s,x)=>s+(x.kind==="Presenteado"||x.gift?0:(Number(x.price)||0)),0)||Number(b.boughtPrice)||0;
 const tally=a=>{const m=new Map();a.forEach(x=>m.set(x,(m.get(x)||0)+1));return new Map([...m].sort((x,y)=>String(x[0]).localeCompare(String(y[0]),"pt-BR")))};
+const isBorr=b=>!!b.borrowFrom;
 const isGone=b=>!b.wish&&(((b.sales||[]).length>=Math.max(1,+b.copies||1))||!!(b.sold&&!(b.sales||[]).length));
-const own=()=>books.filter(b=>!b.wish&&!isGone(b));
+const own=()=>books.filter(b=>!b.wish&&!isGone(b)&&!isBorr(b));
 const shelves=()=>tally(own().map(b=>b.shelf).filter(Boolean));
 const tagsMap=()=>tally(own().flatMap(b=>b.tags||[]));
-const pool=()=>view==="explorar"?catalog:books.filter(b=>!!b.wish===(view==="desejos")&&!isGone(b));
+const pool=()=>view==="explorar"?catalog:books.filter(b=>!!b.wish===(view==="desejos")&&!isGone(b)&&!isBorr(b));
 const digits=s=>String(s||"").replace(/\D/g,"");
 const yr=b=>{const m=String(b&&b.pubDate||"").match(/(\d{4})/);return m?m[1]:""};
 const normDate=s=>{s=String(s||"").trim();let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(m)return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;m=s.match(/^(\d{1,2})[\/.-](\d{4})$/);if(m)return `${m[2]}-${m[1].padStart(2,"0")}`;m=s.match(/^(\d{4})[\/.-](\d{1,2})(?:[\/.-](\d{1,2}))?$/);if(m)return m[1]+"-"+m[2].padStart(2,"0")+(m[3]?"-"+m[3].padStart(2,"0"):"");return s};
@@ -71,7 +72,7 @@ const edKey=e=>{const m=String(e||"").match(/\d+/);if(m)return m[0];const w=norm
 /* índice para achar rápido se um item do catálogo já está no acervo */
 const reindex=()=>{IDX={isbn:new Map(),cat:new Map(),key:new Map()};
   books.forEach(b=>{if(b.catId!=null)IDX.cat.set(b.catId,b);const i=digits(b.isbn);if(i)IDX.isbn.set(i,b);IDX.key.set(same(b),b)})};
-const ownedOf=c=>{const o=IDX.cat.get(c.id)||(c.isbn&&IDX.isbn.get(digits(c.isbn)))||IDX.key.get(same(c));return o&&!isGone(o)?o:null};
+const ownedOf=c=>{const o=IDX.cat.get(c.id)||(c.isbn&&IDX.isbn.get(digits(c.isbn)))||IDX.key.get(same(c));return o&&!isGone(o)&&!isBorr(o)?o:null};
 function filtered(skipSt){
   const q=F.hits?"":norm(F.q),src=pool().filter(b=>!F.hits||F.hits.includes(b.id));
   const l=src.filter(b=>(!F.tipo||(b.tipo||"livro")===F.tipo)&&(!F.status||skipSt||view==="explorar"||status(b)===F.status)
@@ -126,7 +127,7 @@ function render(){chrome();renderSide();
     sb.innerHTML=[["","Todos",base.length],...RS.map(x=>[x,x,base.filter(b=>status(b)===x).length])]
       .map(([v,l,n])=>`<button type="button" class="chip st${F.status===v?" on":""}" data-st="${v}" aria-pressed="${F.status===v}">${l} <span>${n}</span></button>`).join("")}
   $("#main").className="";
-  ({biblia:vBiblia,saidos:vSaidos,inicio:vInicio,gerenciar:vGerenciar,editoras:vEditoras,colecoes:vColecoes,autores:vAutores,livros:vLivros,desejos:vLivros,explorar:vLivros,prateleiras:()=>vGroup("shelf"),etiquetas:()=>vGroup("tag"),stats:vStats,metas:vMetas})[view]();
+  ({emprestados:vEmprestados,biblia:vBiblia,saidos:vSaidos,inicio:vInicio,gerenciar:vGerenciar,editoras:vEditoras,colecoes:vColecoes,autores:vAutores,livros:vLivros,desejos:vLivros,explorar:vLivros,prateleiras:()=>vGroup("shelf"),etiquetas:()=>vGroup("tag"),stats:vStats,metas:vMetas})[view]();
 }
 function vLivros(){const l=filtered(),ex=view==="explorar";$("#main").className=mode==="grade"?"grid":mode==="lista"?"lista":"tabela";
   $("#main").innerHTML=l.length?(mode==="tabela"?tblHtml(l):l.map(card).join("")):`<div class="empty">${ex?(catalog.length?"Nada encontrado no catálogo. Use “Buscar na internet” para trazer novos livros.":"O catálogo está vazio. Use “Buscar na internet”, importe uma planilha ou JSON para o catálogo, ou cadastre manualmente."):books.length?"Nenhum item encontrado com esses filtros.":"Sua estante está vazia. Clique em “Novo item” para começar ou importe um backup."}</div>`;
@@ -169,7 +170,7 @@ const FIELDS=[["tipo","Tipo","select",["livro","revista","biblia"]],["isbn","ISB
 ["number","Número / edição","text","","","r"],["volume","Volume","text","","","r"],["month","Mês / período (ex.: Janeiro, Jan–Mar)","text","","","r"],["periodicity","Periodicidade","select",PER,"","r"],["city","Local de publicação","text","","dl_city"],["theme","Tema / matéria de capa","text","full","","r"],
 ["categories","Categorias (separe com ;)","text","","dl_categories"],["publisher","Editora","text","","dl_publisher"],["language","Idioma","text","","dl_language"],["pages","Páginas","number"],["edition","Edição","text","","","l"],["pubDate","Data de publicação","text"],
 ["format","Formato","select",["","Capa comum","Capa dura","Brochura","Bolso","E-book","Audiolivro","Impressa","Digital (PDF)"]],["collection","Coleção (ex.: Comentário Bíblico Expositivo)","text","full","collections","l"],["series","Volume / nº na coleção","text","","","l"],
-["readState","Status de leitura (vazio = automático pelas datas e páginas)","select",["","Não lido","Lendo","Lido","Pausado","Desisti"],"","lrp"],["shelf","Prateleira","text","","shelves","lrp"],["tags","Minhas etiquetas (só no meu acervo; separe com vírgula)","text","","tagl","lrp"],
+["readState","Status de leitura (vazio = automático pelas datas e páginas)","select",["","Não lido","Lendo","Lido","Pausado","Desisti"],"","lrp"],["borrowFrom","Emprestado a mim por (nome de quem emprestou)","text","","people","lrp"],["borrowDate","Peguei emprestado em","date","","","lrp"],["borrowDue","Devolver até","date","","","lrp"],["borrowBack","Devolvido em","date","","","lrp"],["shelf","Prateleira","text","","shelves","lrp"],["tags","Minhas etiquetas (só no meu acervo; separe com vírgula)","text","","tagl","lrp"],
 ["rating","Classificação (0 a 5)","select",["0","1","2","3","4","5"],"","lrp"],["pagesRead","Páginas lidas","number","","","lrp"],["start","Começou a ler em","date","","","lrp"],["end","Terminou de ler em","date","","","lrp"],
 ["copies","Exemplares neste registro (cópias que você tem ou teve)","number","","","lrp"],["added","Adicionado em","date","","","lrp"],
 ["description","Descrição","textarea","full"],["review","Avaliação / resenha","textarea","full","","lrp"],["rereads","Releituras (uma por linha: início – fim)","textarea","full","","lrp"],
@@ -308,7 +309,7 @@ const fmtD=d=>{const m=String(d||"").match(/^(\d{4})-(\d{2})-(\d{2})/);return m?
 const volTxt=v=>/^\d+$/.test(String(v).trim())?"Vol. "+String(v).trim():String(v);
 const L=v=>sp(v).join(", ");
 /* tudo o que existe: acervo + lista de desejo + catálogo (sem repetir o que já está no acervo) */
-const everything=()=>[...books.filter(b=>!isGone(b)).map(r=>({s:"b",r})),...catalog.filter(c=>!ownedOf(c)).map(r=>({s:"c",r}))];
+const everything=()=>[...books.filter(b=>!isGone(b)&&!isBorr(b)).map(r=>({s:"b",r})),...catalog.filter(c=>!ownedOf(c)).map(r=>({s:"c",r}))];
 const byTitle=(x,y)=>String(x.r.title).localeCompare(String(y.r.title),"pt-BR",{numeric:true});
 const vnum=e=>parseFloat((String(e.r.series||"").match(/\d+(?:[.,]\d+)?/)||[""])[0].replace(",","."))||1e9;
 const byVol=(x,y)=>vnum(x)-vnum(y)||byTitle(x,y);
@@ -363,7 +364,7 @@ function paint(s,id){
   const subj=[...sp(r.categories).map(v=>["category",v]),...[...new Set([...(B?(r.tags||[]):[]),...(r.ctags||[])])].map(v=>["tag",v])];
   const subjHtml=subj.length?`<p class="ppsu">${subj.map(([k,v])=>`<button type="button" class="chip" data-filter="${k}:${E(v)}">${E(v)}</button>`).join("")}</p>`:"";
   const foot=B?`${r.wish?'<button type="button" class="pri" data-act="own">Já tenho: mover para o acervo</button>':""}<span class="sp"></span><button type="button" data-act="dup">Duplicar</button><button type="button" data-act="copycat" title="Cria (ou atualiza) este livro no catálogo compartilhado">Copiar para o catálogo</button><button type="button" class="${r.wish?"":"pri"}" data-act="edit">Editar</button>`
-    :`${admin?'<button type="button" class="dg" data-act="del">Remover do catálogo</button><button type="button" data-act="edit">Editar dados</button><button type="button" data-act="dup">Duplicar</button>':""}<span class="sp"></span>${o?'<button type="button" class="pri" data-act="owned">Abrir no '+(o.wish?"lista de desejo":"acervo")+"</button>":'<button type="button" data-act="wish">Lista de desejo</button><button type="button" class="pri" data-act="add">Adicionar ao acervo</button>'}`;
+    :`${admin?'<button type="button" class="dg" data-act="del">Remover do catálogo</button><button type="button" data-act="edit">Editar dados</button><button type="button" data-act="dup">Duplicar</button>':""}<span class="sp"></span>${o?'<button type="button" class="pri" data-act="owned">Abrir no '+(o.wish?"lista de desejo":"acervo")+"</button>":'<button type="button" data-act="wish">Lista de desejo</button><button type="button" data-act="borrow">Peguei emprestado</button><button type="button" class="pri" data-act="add">Adicionar ao acervo</button>'}`;
   const key=s+":"+id,cited=[...books.map(x=>["b:"+x.id,x]),...(s==="c"?catalog.map(x=>["c:"+x.id,x]):[])].filter(([k,x])=>k!==key&&(x.refs||[]).some(z=>z.k===key));
   d.className="pop";
   d.innerHTML=`<div class="pptop">${stack.length?'<button type="button" data-act="back">‹ Voltar</button>':"<span></span>"}<button type="button" class="px" data-act="close" aria-label="Fechar">×</button></div>
@@ -419,6 +420,10 @@ async function popClick(e){
   if(a==="own"){await rq(st("books","readwrite").put({...r,wish:false}));await load();paint(s,id);toast("Movido para o acervo")}
   if(a==="wish"){await rq(st("books","readwrite").add(toBook(r,{wish:true})));await load();paint(s,id);toast("Adicionado à lista de desejo")}
   if(a==="add")edit(null,"books",toBook(r,{wish:false}));
+  if(a==="borrow"){if(need())borrowDlg(r);return}
+  if(a==="bret")return borrowAct(r,"ret");
+  if(a==="bext")return borrowAct(r,"ext");
+  if(a==="bown")return borrowAct(r,"own");
   if(a==="owned"){const o=ownedOf(r);if(o)showItem("b",o.id,true)}
   if(a==="del"&&confirm(`Remover “${r.title}” do catálogo?`)){await rq(st("catalog","readwrite").delete(id));d.close();load()}}
 $("#dlg").addEventListener("click",popClick);
@@ -1183,28 +1188,28 @@ async function importWizard(dest0){const d=$("#dlg");d.className="";
    if(own.length)await store("books").addMany(own);d.close();await load();
    toast(`${nn} novos no catálogo, ${mm} existentes completados${skip?`, ${skip} existentes mantidos`:""}${den?`, ${den} sem permissão para alterar`:""}${dest!=="catalog"?`; ${own.length} adicionados ${dest==="wish"?"à lista de desejo":"ao seu acervo"}`:""}.`)}}}
 /* página inicial */
-function vInicio(){const own=books.filter(b=>!b.wish&&!isGone(b)),wish=books.filter(b=>b.wish),lendo=own.filter(b=>status(b)==="Lendo"),mk=l=>l.map(r=>({s:"b",r})),
+function vInicio(){const own=books.filter(b=>!b.wish&&!isGone(b)&&!isBorr(b)),wish=books.filter(b=>b.wish),bor=books.filter(b=>isBorr(b)&&!b.borrowBack),lendo=books.filter(b=>!b.wish&&!isGone(b)&&!(b.borrowFrom&&b.borrowBack)&&status(b)==="Lendo"),mk=l=>l.map(r=>({s:"b",r})),
  car=(t,l,sub)=>l.length?`<section class="colc"><h3>${t}${sub?` <span class="m">${sub}</span>`:""}</h3><div class="car"><button type="button" class="cn" data-cs="-1" aria-label="Anterior">‹</button><div class="ctrack">${l.map(e=>`<div class="ci" data-ci="${e.s}:${e.r.id}" tabindex="0" role="button"><div class="cw">${cover(e.r)}</div><div class="pprt">${esc(label(e.r))}</div></div>`).join("")}</div><button type="button" class="cn" data-cs="1" aria-label="Próximo">›</button></div></section>`:"",
  newest=catalog.slice().sort((a,b)=>b.id-a.id).slice(0,14).map(r=>({s:"c",r})),lan=catalog.filter(isLaunch).sort((a,b)=>String(b.pubDate).localeCompare(String(a.pubDate))).slice(0,14).map(r=>({s:"c",r})),
  acq=mk(own.slice().sort((a,b)=>(pd(b)||b.added||"").localeCompare(pd(a)||a.added||"")).slice(0,14)),
  sess=own.flatMap(b=>b.sessions||[]),td=sess.filter(x=>x.date===today()),days=new Set(sess.map(x=>x.date));let streak=0;{const d0=new Date();if(!days.has(today()))d0.setDate(d0.getDate()-1);while(days.has(d0.toISOString().slice(0,10))){streak++;d0.setDate(d0.getDate()-1)}}
- const kp=[["No meu acervo",own.length],["Lista de desejo",wish.length],["Lendo agora",lendo.length],["Lidos",own.filter(b=>status(b)==="Lido").length],...(sess.length?[["Hoje",`${td.reduce((a,x)=>a+Math.max(0,(+x.to||0)-(+x.from||0)),0)} pág · ${td.reduce((a,x)=>a+(+x.min||0),0)} min`],["Sequência",`${streak} dia(s)`]]:[]),...(bibCur()?[["Bíblia",`${bibCnt(bibCur()).n}/${BIBT} cap.`]]:[]),["No catálogo",catalog.length],["Investido",money(own.reduce((s,b)=>s+spent(b),0))]],
+ const kp=[["No meu acervo",own.length],["Lista de desejo",wish.length],["Lendo agora",lendo.length],["Lidos",own.filter(b=>status(b)==="Lido").length],...(sess.length?[["Hoje",`${td.reduce((a,x)=>a+Math.max(0,(+x.to||0)-(+x.from||0)),0)} pág · ${td.reduce((a,x)=>a+(+x.min||0),0)} min`],["Sequência",`${streak} dia(s)`]]:[]),...(bor.length?[["Emprestados a mim",bor.length]]:[]),...(bibCur()?[["Bíblia",`${bibCnt(bibCur()).n}/${BIBT} cap.`]]:[]),["No catálogo",catalog.length],["Investido",money(own.reduce((s,b)=>s+spent(b),0))]],
  rt=rtGet(),rb=rt&&books.find(x=>x.id===rt.id),
- rc=lendo.slice(0,6).map(b=>`<div class="rcard"><div class="rcv" data-ci="b:${b.id}">${cover(b)}</div><div class="rci"><b>${esc(label(b))}</b><div class="bar"><i style="width:${prog(b)}%"></i></div><p class="m">${b.pages?`pág. ${b.pagesRead||0} / ${b.pages}`:(b.pagesRead?`pág. ${b.pagesRead}`:"")} · ${prog(b)}%</p><div class="homeq"><button type="button" class="pri" data-home="read:${b.id}">⏱ Ler agora</button><button type="button" data-home="note:${b.id}">Nota</button></div></div></div>`).join("");
- $("#main").innerHTML=`${rb?`<div class="rbanner">⏱ <b>${esc(label(rb))}</b> — cronômetro ${rt.t0?"rodando":"pausado"}: ${fmtT(rtMs(rt))} <button type="button" class="pri" data-home="read:${rb.id}">Continuar</button></div>`:""}
+ rc=lendo.slice(0,6).map(b=>`<div class="rcard"><div class="rcv" data-ci="b:${b.id}">${cover(b)}</div><div class="rci"><b>${esc(label(b))}</b><div class="bar"><i style="width:${prog(b)}%"></i></div><p class="m">${b.pages?`pág. ${b.pagesRead||0} / ${b.pages}`:(b.pagesRead?`pág. ${b.pagesRead}`:"")} · ${prog(b)}%</p>${b.borrowFrom?`<p class="m">Emprestado por ${esc(b.borrowFrom)}${b.borrowDue?" · devolver até "+fmtD(b.borrowDue):""}</p>`:""}<div class="homeq"><button type="button" class="pri" data-home="read:${b.id}">⏱ Ler agora</button><button type="button" data-home="note:${b.id}">Nota</button></div></div></div>`).join("");
+ $("#main").innerHTML=`${bor.filter(b=>dueSt(b).urg).map(b=>`<div class="rbanner">📚 <b>${esc(label(b))}</b> — ${dueSt(b).txt} (de ${esc(b.borrowFrom)}) <button type="button" data-home="goborrow">Ver emprestados</button></div>`).join("")}${rb?`<div class="rbanner">⏱ <b>${esc(label(rb))}</b> — cronômetro ${rt.t0?"rodando":"pausado"}: ${fmtT(rtMs(rt))} <button type="button" class="pri" data-home="read:${rb.id}">Continuar</button></div>`:""}
  <div class="hero"><h2 style="margin-top:0">${user?"Bem-vindo ao seu acervo":"Acervo Bíblico"}</h2>${user?"":`<p class="m">Catálogo de livros e revistas cristãs. Explore sem login; entre para montar o seu acervo, a lista de desejo e registrar suas leituras.</p>`}
  <form id="hsf" class="gf"><input id="hsq" type="search" placeholder="Buscar no catálogo: título, autor, ISBN…" aria-label="Buscar no catálogo"><button class="pri">Buscar</button></form>
- <div class="homeq">${user?`<button type="button" data-home="new">Novo livro</button><button type="button" data-home="quick">Adicionar vários</button><button type="button" data-home="import">Importar planilha</button>`:`<button type="button" class="pri" data-home="auth">Entrar ou criar conta</button>`}<button type="button" data-home="explore">Explorar o catálogo</button></div></div>
+ <div class="homeq">${user?`<button type="button" data-home="new">Novo livro</button><button type="button" data-home="quick">Adicionar vários</button><button type="button" data-home="import">Importar planilha</button><button type="button" data-home="borrow">Peguei emprestado</button>`:`<button type="button" class="pri" data-home="auth">Entrar ou criar conta</button>`}<button type="button" data-home="explore">Explorar o catálogo</button></div></div>
  ${user?`<div class="kpis">${kp.map(([l,v])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("")}</div>`:""}
  ${rc?`<h3 class="hh">Lendo agora</h3>${rc}`:""}${user?car("Últimos adquiridos",acq,"comprados ou presenteados"):""}${car("Lançamentos",lan,"no catálogo")}${car("Últimos cadastrados no catálogo",newest)}${user?car("Minha lista de desejo",mk(wish.slice(0,14))):""}
  ${!catalog.length?'<div class="empty">O catálogo está vazio. Comece com “Adicionar vários” ou importe uma planilha.</div>':""}`}
 $("#main").addEventListener("submit",e=>{if(e.target.id!=="hsf")return;e.preventDefault();F.q=$("#hsq").value.trim();$("#q").value=F.q;F.hits=null;view="explorar";render()});
 $("#main").addEventListener("click",e=>{const t=e.target.closest("[data-home]");if(!t)return;const a=t.dataset.home;
- if(a==="new")edit();else if(a==="quick")quick();else if(a==="import")importWizard();else if(a==="explore"){view="explorar";render()}else if(a==="auth")authBox("Entre ou crie sua conta.");else if(a.startsWith("read:"))readDlg(+a.slice(5));else if(a.startsWith("note:"))readDlg(+a.slice(5),true)});
+ if(a==="new")edit();else if(a==="quick")quick();else if(a==="import")importWizard();else if(a==="explore"){view="explorar";render()}else if(a==="auth")authBox("Entre ou crie sua conta.");else if(a==="borrow")borrowPick();else if(a==="goborrow"){view="emprestados";render()}else if(a.startsWith("read:"))readDlg(+a.slice(5));else if(a.startsWith("note:"))readDlg(+a.slice(5),true)});
 
 /* ---------- Leitura: status, cronômetro, sessões e notas; abas ---------- */
 let popTab="info";
-const PERS=new Set(["shelf","tags","rating","pagesRead","start","end","copies","added","review","rereads","readState"]);
+const PERS=new Set(["borrowFrom","borrowDate","borrowDue","borrowBack","shelf","tags","rating","pagesRead","start","end","copies","added","review","rereads","readState"]);
 const hm=m=>{m=Math.round(+m||0);return m>=60?`${Math.floor(m/60)}h ${m%60}min`:`${m} min`};
 const rtGet=()=>{try{return JSON.parse(localStorage.getItem("rt"))||null}catch{return null}},rtSet=o=>{try{o?localStorage.setItem("rt",JSON.stringify(o)):localStorage.removeItem("rt")}catch{}};
 const rtMs=t=>t?(t.acc||0)+(t.t0?Date.now()-t.t0:0):0,fmtT=ms=>{const s=Math.floor(ms/1000),p=n=>String(n).padStart(2,"0");return `${p(Math.floor(s/3600))}:${p(Math.floor(s%3600/60))}:${p(s%60)}`};
@@ -1212,7 +1217,7 @@ const saveBook=async b=>{try{await store("books").put(b)}catch(e){toast("Não co
 async function markRead(b,date){b.readState="Lido";if(b.pages)b.pagesRead=b.pages;if(date)b.end=date;await saveBook(b)}
 function myPanel(r,mine){if(r.wish)return `<section class="ppsec"><p class="m">Este livro está na lista de desejo. Quando tiver o livro, use “Já tenho: mover para o acervo” para registrar leitura, compra e outras informações.</p></section>`;
  const cp=copiesInfo(r),st=status(r),ss=r.sessions||[],ns=(r.notes||[]).slice().sort((a,b)=>(b.id||0)-(a.id||0)),min=ss.reduce((a,x)=>a+(+x.min||0),0);
- return `${isGone(r)?`<section class="ppsec"><p><b>Este livro saiu do acervo</b> (${esc((r.sales||[]).map(x=>[x.kind||"Vendido",fmtD(x.date),x.to&&"para "+x.to].filter(Boolean).join(" · ")).join(" | "))}).</p><div class="homeq"><button type="button" class="pri" data-act="restore">Voltar ao acervo</button></div></section>`:""}${cp}<section class="ppsec"><h3>Leitura</h3>${isBible(r)?`<p class="m">Capítulos da Bíblia lidos: <b>${bibCnt(r).n}</b> de ${BIBT} <button type="button" class="lk" data-act="biblia">abrir leitura da Bíblia</button></p>`:""}<p><span class="chip on">${st}</span> ${r.pages?`pág. <b>${r.pagesRead||0}</b> / ${r.pages}`:(r.pagesRead?`pág. ${r.pagesRead}`:"")}</p>${r.pages||r.pagesRead||st==="Lido"?`<div class="bar"><i style="width:${prog(r)}%"></i></div>`:""}
+ return `${borrowBox(r)}${isGone(r)?`<section class="ppsec"><p><b>Este livro saiu do acervo</b> (${esc((r.sales||[]).map(x=>[x.kind||"Vendido",fmtD(x.date),x.to&&"para "+x.to].filter(Boolean).join(" · ")).join(" | "))}).</p><div class="homeq"><button type="button" class="pri" data-act="restore">Voltar ao acervo</button></div></section>`:""}${cp}<section class="ppsec"><h3>Leitura</h3>${isBible(r)?`<p class="m">Capítulos da Bíblia lidos: <b>${bibCnt(r).n}</b> de ${BIBT} <button type="button" class="lk" data-act="biblia">abrir leitura da Bíblia</button></p>`:""}<p><span class="chip on">${st}</span> ${r.pages?`pág. <b>${r.pagesRead||0}</b> / ${r.pages}`:(r.pagesRead?`pág. ${r.pagesRead}`:"")}</p>${r.pages||r.pagesRead||st==="Lido"?`<div class="bar"><i style="width:${prog(r)}%"></i></div>`:""}
   <div class="homeq"><button type="button" class="pri" data-act="read">⏱ Ler agora</button><button type="button" data-act="sell">Vendi ou doei</button><button type="button" data-act="readnote">Nota da leitura</button>${st==="Lido"?'<button type="button" data-act="unread">Marcar como não lido</button>':'<button type="button" data-act="markread">Marcar como lido</button>'}</div>
   <p class="m">${ss.length} sessão(ões) · ${hm(min)} · ${ns.length} nota(s)</p>${ns.slice(0,3).map(n=>`<p class="ref"><b>${n.page?"pág. "+esc(n.page)+": ":""}</b>${esc(n.text)}</p>`).join("")}${ns.length>3?`<button type="button" class="lk" data-act="read">Ver todas as notas e sessões</button>`:""}</section>
   ${mine?`<section class="ppsec"><h3>Meu exemplar</h3><dl class="ppdl">${mine}</dl></section>`:""}${r.review?`<section class="ppsec"><h3>Minha resenha</h3><p class="desc">${esc(r.review)}</p></section>`:""}`}
@@ -1264,7 +1269,7 @@ function vSaidos(){const all=saidasList(),sv=all.filter(o=>(o.x.kind||"Vendido")
 $("#main").addEventListener("click",async e=>{const ob=e.target.closest("[data-ob]");if(ob)return showItem("b",+ob.dataset.ob);
  const u=e.target.closest("[data-undo]");if(!u||!confirm("Desfazer esta venda/doação? O exemplar volta ao acervo."))return;const [id,i]=u.dataset.undo.split(":").map(Number),b=books.find(x=>x.id===id);if(!b)return;b.sales=(b.sales||[]).filter((_,k)=>k!==i);await saveBook(b);await load();toast("Venda desfeita")});
 /* exemplares: cópias do mesmo livro (não são edições diferentes) */
-const copiesOf=r=>books.filter(b=>b!==r&&!b.wish&&((b.catId!=null&&b.catId===r.catId)||same(b)===same(r)));
+const copiesOf=r=>books.filter(b=>b!==r&&!b.wish&&!isBorr(b)&&((b.catId!=null&&b.catId===r.catId)||same(b)===same(r)));
 function copiesInfo(r){if(r.wish)return"";const n=Math.max(1,+r.copies||1),sold=(r.sales||[]).length,others=copiesOf(r);if(n<2&&!sold&&!others.length)return"";
  return `<section class="ppsec"><h3>Exemplares</h3><p>${n>1||sold?`Neste registro: <b>${Math.max(0,n-sold)}</b> no acervo de ${n}${sold?` (${sold} vendido(s) ou doado(s))`:""}.`:""}</p>
  ${others.length?`<p class="m">Você tem outros registros deste mesmo livro (são exemplares, não edições diferentes):</p>${others.map(o=>`<p class="ref"><button type="button" class="lk" data-open="b:${o.id}">${esc(label(o))}</button> <span class="m">— ${isGone(o)?"vendido/doado":status(o)}${pd(o)?" · "+fmtD(pd(o)):""}</span></p>`).join("")}${others.some(o=>!isGone(o))?'<div class="homeq"><button type="button" data-act="mergecopies">Unir exemplares em um só registro</button></div>':""}`:""}</section>`}
@@ -1277,7 +1282,7 @@ function sellDlg(r){const d=$("#dlg");d.className="";
  if(!d.open)d.showModal();$("#sx").onclick=()=>showItem("b",r.id);
  $("#sv").onclick=async()=>{const x={id:Date.now(),kind:$("#sk").value,date:$("#sd").value||today()};if($("#sn").value.trim())x.to=$("#sn").value.trim();if(+$("#sp").value>0)x.price=+$("#sp").value;r.sales=[...(r.sales||[]),x];r.sold="";await saveBook(r);d.close();await load();const rem=Math.max(0,Math.max(1,+r.copies||1)-r.sales.length);toast(rem?`Registrado em Vendidos e doados. Resta(m) ${rem} exemplar(es) no acervo.`:"Movido para Vendidos e doados")}}
 function dupItem(s,r){if(!need())return;const b={...r};["id","catId","sy"].forEach(k=>delete b[k]);
- if(s==="b"){["work","readState","pagesRead","start","end","rating","review","rereads","sessions","notes","sales","loans","sold","signed","detach"].forEach(k=>delete b[k]);b.purchases=[{}];b.copies=1;b.wish=false}
+ if(s==="b"){["work","readState","pagesRead","start","end","rating","review","rereads","sessions","notes","sales","loans","sold","signed","detach","borrowFrom","borrowDate","borrowDue","borrowBack"].forEach(k=>delete b[k]);b.purchases=[{}];b.copies=1;b.wish=false}
  b.added=today();b._dup=true;toast("Ajuste o que for diferente (título, edição, ISBN…) e salve.");edit(null,s==="b"?"books":"catalog",b)}
 /* botões flutuantes: selecionar e voltar ao topo; barra de seleção fixa */
 {const f=document.createElement("div");f.id="fab";f.innerHTML='<button type="button" id="fabsel" hidden>Selecionar</button><button type="button" id="fabtop" aria-label="Voltar ao topo" title="Voltar ao topo" hidden>↑</button>';document.body.append(f)}
@@ -1292,7 +1297,7 @@ const BIB=[["GN","Gênesis",50],["EX","Êxodo",40],["LV","Levítico",27],["NM","
 const BIBOT=39,BIBT=BIB.reduce((a,x)=>a+x[2],0),BIBOTT=BIB.slice(0,BIBOT).reduce((a,x)=>a+x[2],0),BIBFLAT=BIB.flatMap(([c,,n])=>Array.from({length:n},(_,i)=>c+":"+(i+1)));
 const isBible=b=>b.tipo==="biblia"||/b[ií]blia/i.test(b.title||"")||sp(b.categories).some(c=>/b[ií]blia/i.test(c));
 let bibSel=+(localStorage.getItem("bibSel")||0),bibAll=false;const bibOpen=new Set();
-const bibList=()=>own().filter(b=>bibAll||isBible(b)),bibCur=()=>{const l=bibList();return l.find(b=>b.id===bibSel)||l.find(b=>status(b)==="Lendo")||l[0]||null};
+const bibList=()=>books.filter(b=>!b.wish&&!isGone(b)&&!(b.borrowFrom&&b.borrowBack)&&(bibAll||isBible(b))),bibCur=()=>{const l=bibList();return l.find(b=>b.id===bibSel)||l.find(b=>status(b)==="Lendo")||l[0]||null};
 const bibCnt=b=>{const m=b.chRead||{};let n=0,ot=0;BIB.forEach(([c],i)=>{const k=Object.keys(m[c]||{}).length;n+=k;if(i<BIBOT)ot+=k});return {n,ot,nt:n-ot}};
 function bibNext(b){const m=b.chRead||{},rd=k=>{const [c,n]=k.split(":");return m[c]&&m[c][n]};let s=b.bibLast?BIBFLAT.indexOf(b.bibLast)+1:0;if(s<0)s=0;for(let i=0;i<BIBFLAT.length;i++){const k=BIBFLAT[(s+i)%BIBFLAT.length];if(!rd(k))return k}return null}
 const bibName=k=>{const [c,n]=k.split(":");return `${(BIB.find(x=>x[0]===c)||[])[1]} ${n}`};
@@ -1338,6 +1343,39 @@ $("#main").addEventListener("click",async e=>{const t=e.target;
  if(a==="round"&&b&&confirm("Começar uma nova leitura? As marcações de capítulos serão zeradas (o histórico de sessões é mantido).")){b.bibRounds=(b.bibRounds||0)+1;b.chRead={};b.bibLast="";await saveBook(b);vBiblia()}});
 $("#main").addEventListener("change",e=>{if(view!=="biblia")return;if(e.target.id==="bsel"){bibSel=+e.target.value;try{localStorage.setItem("bibSel",bibSel)}catch{}vBiblia()}else if(e.target.id==="ball"){bibAll=e.target.checked;vBiblia()}});
 $("#main").addEventListener("toggle",e=>{const d=e.target;if(d.dataset&&d.dataset.bk){d.open?bibOpen.add(d.dataset.bk):bibOpen.delete(d.dataset.bk)}},true);
+
+/* ---------- Livros emprestados a mim ---------- */
+const addDays=(d,n)=>{const x=new Date(d+"T12:00:00");x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
+const dueSt=b=>{if(b.borrowBack)return {txt:"devolvido em "+fmtD(b.borrowBack),urg:false,cls:""};if(!b.borrowDue)return {txt:"sem data de devolução",urg:false,cls:""};const t=today();
+ if(b.borrowDue<t){const n=Math.round((new Date(t)-new Date(b.borrowDue))/864e5);return {txt:`atrasado há ${n} dia(s) (devolver até ${fmtD(b.borrowDue)})`,urg:true,cls:"late"}}
+ const n=Math.round((new Date(b.borrowDue)-new Date(t))/864e5);return {txt:n===0?"devolver hoje":n<=3?`devolver em ${n} dia(s) (${fmtD(b.borrowDue)})`:`devolver até ${fmtD(b.borrowDue)}`,urg:n<=3,cls:n<=3?"soon":""}};
+function borrowBox(r){if(!r.borrowFrom)return"";const ds=dueSt(r);
+ return `<section class="ppsec"><p><b>Livro emprestado a mim</b> por ${esc(r.borrowFrom)}${r.borrowDate?` em ${fmtD(r.borrowDate)}`:""} — <span class="${ds.cls}">${esc(ds.txt)}</span>.</p>${r.borrowBack?"":`<div class="homeq"><button type="button" class="pri" data-act="bret">Devolvi</button><button type="button" data-act="bext">Prorrogar</button><button type="button" data-act="bown">Comprei este livro</button></div>`}</section>`}
+function borrowDlg(c){const d=$("#dlg");d.className="";
+ d.innerHTML=`<h2>Peguei emprestado</h2><p class="m">${esc(label(c))}</p><div class="g"><label class="full">Quem emprestou<input id="bwf" list="people" placeholder="Nome da pessoa ou biblioteca"></label><label>Peguei em<input type="date" id="bwd" value="${today()}"></label><label>Devolver até (opcional)<input type="date" id="bwu"></label></div>
+ <p class="m">O livro aparece na aba “Emprestados para mim”, não entra no seu acervo nem no valor investido, e você pode registrar leitura e notas normalmente.</p><div class="ft"><span class="sp"></span><button type="button" id="bwx">Cancelar</button><button type="button" id="bws" class="pri">Salvar</button></div>`;
+ if(!d.open)d.showModal();$("#bwx").onclick=()=>d.close();
+ $("#bws").onclick=async()=>{const f=$("#bwf").value.trim();if(!f)return toast("Informe quem emprestou o livro");const nb=toBook(c,{wish:false,copies:1,borrowFrom:f,borrowDate:$("#bwd").value||today(),borrowDue:$("#bwu").value||""});delete nb.purchases;await store("books").add(nb);d.close();await load();view="emprestados";render();toast("Adicionado aos emprestados para mim")}}
+function borrowPick(){const d=$("#dlg");d.className="";
+ d.innerHTML=`<h2>Peguei emprestado</h2><p class="m">Procure o livro no catálogo. Se ainda não estiver lá, cadastre um livro novo.</p><input id="bpq" type="search" placeholder="Título, autor ou ISBN" autofocus><div id="bpr" style="margin-top:8px"></div><div class="ft"><button type="button" id="bpn">Cadastrar livro novo</button><span class="sp"></span><button type="button" id="bpx">Fechar</button></div>`;
+ if(!d.open)d.showModal();let res=[];$("#bpx").onclick=()=>d.close();
+ $("#bpq").oninput=e=>{const q=norm(e.target.value.trim());res=q.length<2?[]:catalog.filter(c=>norm([c.title,c.authors,c.isbn].join(" ")).includes(q)).slice(0,12);$("#bpr").innerHTML=res.map((c,i)=>`<button type="button" data-bp="${i}" style="display:block;width:100%;text-align:left;margin-bottom:4px">${esc(label(c))} <span class="m">— ${esc(sp(c.authors).map(nice).join(", "))} ${esc(yr(c))}</span></button>`).join("")||(q.length<2?"":'<p class="m">Nada encontrado.</p>')};
+ $("#bpr").onclick=e=>{const b=e.target.closest("[data-bp]");if(b)borrowDlg(res[+b.dataset.bp])};
+ $("#bpn").onclick=()=>{d.close();edit(null,"books",{tipo:"livro",copies:1,added:today(),language:"Pt-Br",format:"Capa comum",edition:"1ª ed.",borrowDate:today()});toast("Preencha “Emprestado a mim por” na aba Minhas informações.")}}
+function borrowAct(b,kind){const d=$("#dlg");d.className="";const t={ret:["Devolvi o livro","Data da devolução",today()],ext:["Prorrogar devolução","Nova data para devolver",b.borrowDue||addDays(today(),7)]}[kind];
+ if(kind==="own"){if(confirm(`Agora “${label(b)}” é seu? Ele passa a fazer parte do seu acervo e deixa de ser emprestado.`)){["borrowFrom","borrowDate","borrowDue","borrowBack"].forEach(k=>b[k]="");b.purchases=[...(b.purchases||[]),{kind:"Comprei",date:today()}];saveBook(b).then(async()=>{await load();showItem("b",b.id);toast("Livro movido para o seu acervo")})}return}
+ d.innerHTML=`<h2>${t[0]}</h2><p class="m">${esc(label(b))} — de ${esc(b.borrowFrom)}</p><label>${t[1]}<input type="date" id="bad" value="${t[2]}"></label><div class="ft"><span class="sp"></span><button type="button" id="bax">Cancelar</button><button type="button" id="bas" class="pri">Salvar</button></div>`;
+ if(!d.open)d.showModal();$("#bax").onclick=()=>showItem("b",b.id);
+ $("#bas").onclick=async()=>{const v=$("#bad").value;if(!v)return toast("Informe a data");if(kind==="ret")b.borrowBack=v;else b.borrowDue=v;await saveBook(b);await load();if(view==="emprestados"){d.close();render()}else showItem("b",b.id);toast(kind==="ret"?"Devolução registrada":"Nova data salva")}}
+function vEmprestados(){const act=books.filter(b=>isBorr(b)&&!b.borrowBack).sort((a,b)=>String(a.borrowDue||"9999").localeCompare(String(b.borrowDue||"9999"))),done=books.filter(b=>isBorr(b)&&b.borrowBack).sort((a,b)=>String(b.borrowBack).localeCompare(String(a.borrowBack))),late=act.filter(b=>dueSt(b).cls==="late").length;
+ const card=b=>{const ds=dueSt(b);return `<div class="rcard"><div class="rcv" data-bw="open:${b.id}">${cover(b)}</div><div class="rci"><b>${esc(label(b))}</b><p class="m">De <b>${esc(b.borrowFrom)}</b>${b.borrowDate?" · desde "+fmtD(b.borrowDate):""}</p><p class="${ds.cls}" style="margin:2px 0"><b>${esc(ds.txt)}</b></p>${b.pages||b.pagesRead?`<div class="bar"><i style="width:${prog(b)}%"></i></div>`:""}<p class="m">${status(b)}${b.pages?` · pág. ${b.pagesRead||0} / ${b.pages}`:""}</p>
+  <div class="homeq"><button type="button" class="pri" data-bw="read:${b.id}">⏱ Ler agora</button><button type="button" data-bw="ret:${b.id}">Devolvi</button><button type="button" data-bw="ext:${b.id}">Prorrogar</button><button type="button" data-bw="own:${b.id}">Comprei este</button></div></div></div>`};
+ $("#main").innerHTML=`<h2 style="margin-top:0">Emprestados para mim</h2><p class="m">Livros que você pegou emprestado para ler. Eles não entram no seu acervo nem no valor investido.</p><div class="homeq"><button type="button" class="pri" data-bw="add:0">Peguei emprestado</button></div>
+ <div class="kpis" style="margin-top:12px"><div class="kpi"><b>${act.length}</b><span>Comigo agora</span></div><div class="kpi"><b>${late}</b><span>Atrasados</span></div><div class="kpi"><b>${done.length}</b><span>Já devolvidos</span></div></div>
+ ${act.length?act.map(card).join(""):'<div class="empty">Nenhum livro emprestado com você no momento.</div>'}
+ ${done.length?`<h3 class="hh">Devolvidos</h3>${done.map(b=>`<div class="rh"><span><button type="button" class="lk" data-bw="open:${b.id}">${esc(label(b))}</button> <span class="m">— de ${esc(b.borrowFrom)} · ${esc(dueSt(b).txt)} · ${status(b)}</span></span></div>`).join("")}`:""}`}
+$("#main").addEventListener("click",e=>{const t=e.target.closest("[data-bw]");if(!t||view!=="emprestados")return;const [a,id]=t.dataset.bw.split(":"),b=books.find(x=>x.id===+id);
+ if(a==="add")return borrowPick();if(!b)return;if(a==="open")return showItem("b",b.id);if(a==="read")return readDlg(b.id);borrowAct(b,a)});
 
 /* ---------- Login e inicialização ---------- */
 const authBox=(msg,err)=>{$("#auth").hidden=false;$("#am").textContent=msg||"";$("#ae").textContent=err||""};

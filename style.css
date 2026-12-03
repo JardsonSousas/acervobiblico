@@ -340,3 +340,5 @@ body.selmode{padding-bottom:calc(var(--selh,80px) + 16px)}body.selmode #fab{bott
 .bk summary span:first-child{flex:1;font-weight:600}.bar.mini{width:90px;margin:0}
 .chs{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}.chb{min-width:42px;height:38px;padding:0 6px;border-radius:8px}
 .chb.on{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+
+.late{color:var(--bad)}.soon{color:#a86a00}
