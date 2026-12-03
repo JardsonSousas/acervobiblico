@@ -333,3 +333,10 @@ nav{scrollbar-width:none}nav::-webkit-scrollbar{display:none}
 #fab #fabtop{width:44px;height:44px;padding:0;font-size:1.3rem;line-height:1}
 body.selmode{padding-bottom:calc(var(--selh,80px) + 16px)}body.selmode #fab{bottom:calc(var(--selh,80px) + 12px)}#selact button{padding:6px 10px;font-size:.85rem}
 #selact:not([hidden]){position:fixed;left:0;right:0;bottom:0;z-index:35;margin:0;border-radius:12px 12px 0 0;border-width:1px 0 0;box-shadow:0 -3px 12px rgba(0,0,0,.18);justify-content:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+
+/* ---------- leitura da Bíblia ---------- */
+.bk{border:1px solid var(--line);border-radius:10px;margin:6px 0;background:var(--card);padding:0 12px}
+.bk summary{display:flex;gap:10px;align-items:center;padding:10px 0;cursor:pointer;list-style:none}.bk summary::-webkit-details-marker{display:none}
+.bk summary span:first-child{flex:1;font-weight:600}.bar.mini{width:90px;margin:0}
+.chs{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}.chb{min-width:42px;height:38px;padding:0 6px;border-radius:8px}
+.chb.on{background:var(--acc);color:var(--onacc);border-color:var(--acc)}

@@ -126,7 +126,7 @@ function render(){chrome();renderSide();
     sb.innerHTML=[["","Todos",base.length],...RS.map(x=>[x,x,base.filter(b=>status(b)===x).length])]
       .map(([v,l,n])=>`<button type="button" class="chip st${F.status===v?" on":""}" data-st="${v}" aria-pressed="${F.status===v}">${l} <span>${n}</span></button>`).join("")}
   $("#main").className="";
-  ({saidos:vSaidos,inicio:vInicio,gerenciar:vGerenciar,editoras:vEditoras,colecoes:vColecoes,autores:vAutores,livros:vLivros,desejos:vLivros,explorar:vLivros,prateleiras:()=>vGroup("shelf"),etiquetas:()=>vGroup("tag"),stats:vStats,metas:vMetas})[view]();
+  ({biblia:vBiblia,saidos:vSaidos,inicio:vInicio,gerenciar:vGerenciar,editoras:vEditoras,colecoes:vColecoes,autores:vAutores,livros:vLivros,desejos:vLivros,explorar:vLivros,prateleiras:()=>vGroup("shelf"),etiquetas:()=>vGroup("tag"),stats:vStats,metas:vMetas})[view]();
 }
 function vLivros(){const l=filtered(),ex=view==="explorar";$("#main").className=mode==="grade"?"grid":mode==="lista"?"lista":"tabela";
   $("#main").innerHTML=l.length?(mode==="tabela"?tblHtml(l):l.map(card).join("")):`<div class="empty">${ex?(catalog.length?"Nada encontrado no catálogo. Use “Buscar na internet” para trazer novos livros.":"O catálogo está vazio. Use “Buscar na internet”, importe uma planilha ou JSON para o catálogo, ou cadastre manualmente."):books.length?"Nenhum item encontrado com esses filtros.":"Sua estante está vazia. Clique em “Novo item” para começar ou importe um backup."}</div>`;
@@ -164,7 +164,7 @@ function vMetas(){const y=new Date().getFullYear();
 /* ---------- Formulário ---------- */
 const PER=["","semanal","quinzenal","mensal","bimestral","trimestral","semestral","anual","especial"];
 /* [campo, rótulo, tipo, opções|"full", datalist, aplica-se a: l=livro r=revista p=só acervo pessoal] */
-const FIELDS=[["tipo","Tipo","select",["livro","revista"]],["isbn","ISBN","text","","","l"],["title","Título (do livro ou da revista)","text","full"],["subtitle","Subtítulo","text","full"],
+const FIELDS=[["tipo","Tipo","select",["livro","revista","biblia"]],["isbn","ISBN","text","","","l"],["title","Título (do livro ou da revista)","text","full"],["subtitle","Subtítulo","text","full"],
 ["authors","Autores (separe com ;)","text","full","dl_authors","l"],["translators","Tradutores (separe com ;)","text","full","dl_translators","l"],["editors","Organizadores / comentaristas (;)","text","","dl_editors"],["illustrators","Ilustradores (;)","text","","dl_illustrators","l"],
 ["number","Número / edição","text","","","r"],["volume","Volume","text","","","r"],["month","Mês / período (ex.: Janeiro, Jan–Mar)","text","","","r"],["periodicity","Periodicidade","select",PER,"","r"],["city","Local de publicação","text","","dl_city"],["theme","Tema / matéria de capa","text","full","","r"],
 ["categories","Categorias (separe com ;)","text","","dl_categories"],["publisher","Editora","text","","dl_publisher"],["language","Idioma","text","","dl_language"],["pages","Páginas","number"],["edition","Edição","text","","","l"],["pubDate","Data de publicação","text"],
@@ -177,7 +177,7 @@ const FIELDS=[["tipo","Tipo","select",["livro","revista"]],["isbn","ISBN","text"
 ["buyUrl","Link da loja (Amazon, Mercado Livre, Shopee…)","url","full","","l"],
 ["coverUrl","URL da capa (endereço da imagem na internet)","url","full"]];
 const fld=([k,l,t,o,dl,w],b)=>{const v=(k==="tags"||k==="ctags")?(b[k]||[]).join(", "):k==="coverUrl"?(b.cover&&!b.cover.startsWith("data:")?b.cover:""):k==="tipo"?(b.tipo||"livro"):b[k]??"";
-  const inp=t==="select"?`<select name="${k}">${o.map(x=>`<option value="${x}" ${String(v).toLowerCase()===x.toLowerCase()?"selected":""}>${x.charAt(0).toUpperCase()+x.slice(1)}</option>`).join("")}</select>`
+  const inp=t==="select"?`<select name="${k}">${o.map(x=>`<option value="${x}" ${String(v).toLowerCase()===x.toLowerCase()?"selected":""}>${x==="biblia"?"Bíblia":x.charAt(0).toUpperCase()+x.slice(1)}</option>`).join("")}</select>`
    :t==="textarea"?`<textarea name="${k}" rows="3">${esc(v)}</textarea>`
    :`<input name="${k}" type="${t}" ${t==="number"?'step="any" min="0"':""} value="${esc(v)}" ${dl?`list="${dl}"`:""} ${k==="title"?"required":""}>`;
   return `<label data-w="${w||"lr"}"${o==="full"?' class="full"':""}>${l}${inp}</label>`};
@@ -405,6 +405,7 @@ async function popClick(e){
   if(a==="unlink"){if(need()&&confirm("Desvincular este item das outras edições?")){await unlinkEdition(r);paint(s,id)}return}
   if(a==="read")return readDlg(id);
   if(a==="sell")return sellDlg(r);
+  if(a==="biblia"){bibSel=id;try{localStorage.setItem("bibSel",id)}catch{}d.close();view="biblia";return render()}
   if(a==="mergecopies"){await mergeCopies(r);return paint(s,id)}
   if(a==="restore"){if(confirm("Voltar este livro ao acervo? Os registros de venda/doação serão removidos.")){r.sales=[];r.sold="";await saveBook(r);await load();paint(s,id)}return}
   if(a==="dup")return dupItem(s,r);
@@ -1026,7 +1027,7 @@ if(["grade","lista","tabela"].includes(UI.mode))mode=UI.mode;if(typeof UI.sideOn
 const DEF={livros:"pdate",desejos:"cad",explorar:"cad"};let lastV=null;
 function syncSort(){if(view===lastV)return;lastV=view;const s=UI.sorts[view]||DEF[view];if(s&&SK[s]){F.sort=s;$("#so").value=s}}
 $("#so").addEventListener("change",e=>{UI.sorts[view]=e.target.value;saveUI()});
-function uiFilters(){const ch=[];if(F.tipo)ch.push(["tipo",F.tipo==="livro"?"Só livros":"Só revistas"]);if(F.status&&view!=="explorar")ch.push(["status","Status: "+F.status]);if(F.launch)ch.push(["launch","Lançamentos"]);
+function uiFilters(){const ch=[];if(F.tipo)ch.push(["tipo",{livro:"Só livros",revista:"Só revistas",biblia:"Só bíblias"}[F.tipo]||F.tipo]);if(F.status&&view!=="explorar")ch.push(["status","Status: "+F.status]);if(F.launch)ch.push(["launch","Lançamentos"]);
  FAC.forEach(([k,l])=>{if(F[k])ch.push([k,l+": "+(F[k]==="__vazio__"?"(vazio)":F[k])])});
  const n=FAC.filter(([k])=>F[k]).length+(F.launch?1:0);$("#advb").innerHTML="Filtros"+(n?` <span class="badge">${n}</span>`:"");
  const c=$("#chips");c.hidden=!ch.length||!["livros","desejos","explorar"].includes(view);
@@ -1187,7 +1188,7 @@ function vInicio(){const own=books.filter(b=>!b.wish&&!isGone(b)),wish=books.fil
  newest=catalog.slice().sort((a,b)=>b.id-a.id).slice(0,14).map(r=>({s:"c",r})),lan=catalog.filter(isLaunch).sort((a,b)=>String(b.pubDate).localeCompare(String(a.pubDate))).slice(0,14).map(r=>({s:"c",r})),
  acq=mk(own.slice().sort((a,b)=>(pd(b)||b.added||"").localeCompare(pd(a)||a.added||"")).slice(0,14)),
  sess=own.flatMap(b=>b.sessions||[]),td=sess.filter(x=>x.date===today()),days=new Set(sess.map(x=>x.date));let streak=0;{const d0=new Date();if(!days.has(today()))d0.setDate(d0.getDate()-1);while(days.has(d0.toISOString().slice(0,10))){streak++;d0.setDate(d0.getDate()-1)}}
- const kp=[["No meu acervo",own.length],["Lista de desejo",wish.length],["Lendo agora",lendo.length],["Lidos",own.filter(b=>status(b)==="Lido").length],...(sess.length?[["Hoje",`${td.reduce((a,x)=>a+Math.max(0,(+x.to||0)-(+x.from||0)),0)} pág · ${td.reduce((a,x)=>a+(+x.min||0),0)} min`],["Sequência",`${streak} dia(s)`]]:[]),["No catálogo",catalog.length],["Investido",money(own.reduce((s,b)=>s+spent(b),0))]],
+ const kp=[["No meu acervo",own.length],["Lista de desejo",wish.length],["Lendo agora",lendo.length],["Lidos",own.filter(b=>status(b)==="Lido").length],...(sess.length?[["Hoje",`${td.reduce((a,x)=>a+Math.max(0,(+x.to||0)-(+x.from||0)),0)} pág · ${td.reduce((a,x)=>a+(+x.min||0),0)} min`],["Sequência",`${streak} dia(s)`]]:[]),...(bibCur()?[["Bíblia",`${bibCnt(bibCur()).n}/${BIBT} cap.`]]:[]),["No catálogo",catalog.length],["Investido",money(own.reduce((s,b)=>s+spent(b),0))]],
  rt=rtGet(),rb=rt&&books.find(x=>x.id===rt.id),
  rc=lendo.slice(0,6).map(b=>`<div class="rcard"><div class="rcv" data-ci="b:${b.id}">${cover(b)}</div><div class="rci"><b>${esc(label(b))}</b><div class="bar"><i style="width:${prog(b)}%"></i></div><p class="m">${b.pages?`pág. ${b.pagesRead||0} / ${b.pages}`:(b.pagesRead?`pág. ${b.pagesRead}`:"")} · ${prog(b)}%</p><div class="homeq"><button type="button" class="pri" data-home="read:${b.id}">⏱ Ler agora</button><button type="button" data-home="note:${b.id}">Nota</button></div></div></div>`).join("");
  $("#main").innerHTML=`${rb?`<div class="rbanner">⏱ <b>${esc(label(rb))}</b> — cronômetro ${rt.t0?"rodando":"pausado"}: ${fmtT(rtMs(rt))} <button type="button" class="pri" data-home="read:${rb.id}">Continuar</button></div>`:""}
@@ -1211,11 +1212,11 @@ const saveBook=async b=>{try{await store("books").put(b)}catch(e){toast("Não co
 async function markRead(b,date){b.readState="Lido";if(b.pages)b.pagesRead=b.pages;if(date)b.end=date;await saveBook(b)}
 function myPanel(r,mine){if(r.wish)return `<section class="ppsec"><p class="m">Este livro está na lista de desejo. Quando tiver o livro, use “Já tenho: mover para o acervo” para registrar leitura, compra e outras informações.</p></section>`;
  const cp=copiesInfo(r),st=status(r),ss=r.sessions||[],ns=(r.notes||[]).slice().sort((a,b)=>(b.id||0)-(a.id||0)),min=ss.reduce((a,x)=>a+(+x.min||0),0);
- return `${isGone(r)?`<section class="ppsec"><p><b>Este livro saiu do acervo</b> (${esc((r.sales||[]).map(x=>[x.kind||"Vendido",fmtD(x.date),x.to&&"para "+x.to].filter(Boolean).join(" · ")).join(" | "))}).</p><div class="homeq"><button type="button" class="pri" data-act="restore">Voltar ao acervo</button></div></section>`:""}${cp}<section class="ppsec"><h3>Leitura</h3><p><span class="chip on">${st}</span> ${r.pages?`pág. <b>${r.pagesRead||0}</b> / ${r.pages}`:(r.pagesRead?`pág. ${r.pagesRead}`:"")}</p>${r.pages||r.pagesRead||st==="Lido"?`<div class="bar"><i style="width:${prog(r)}%"></i></div>`:""}
+ return `${isGone(r)?`<section class="ppsec"><p><b>Este livro saiu do acervo</b> (${esc((r.sales||[]).map(x=>[x.kind||"Vendido",fmtD(x.date),x.to&&"para "+x.to].filter(Boolean).join(" · ")).join(" | "))}).</p><div class="homeq"><button type="button" class="pri" data-act="restore">Voltar ao acervo</button></div></section>`:""}${cp}<section class="ppsec"><h3>Leitura</h3>${isBible(r)?`<p class="m">Capítulos da Bíblia lidos: <b>${bibCnt(r).n}</b> de ${BIBT} <button type="button" class="lk" data-act="biblia">abrir leitura da Bíblia</button></p>`:""}<p><span class="chip on">${st}</span> ${r.pages?`pág. <b>${r.pagesRead||0}</b> / ${r.pages}`:(r.pagesRead?`pág. ${r.pagesRead}`:"")}</p>${r.pages||r.pagesRead||st==="Lido"?`<div class="bar"><i style="width:${prog(r)}%"></i></div>`:""}
   <div class="homeq"><button type="button" class="pri" data-act="read">⏱ Ler agora</button><button type="button" data-act="sell">Vendi ou doei</button><button type="button" data-act="readnote">Nota da leitura</button>${st==="Lido"?'<button type="button" data-act="unread">Marcar como não lido</button>':'<button type="button" data-act="markread">Marcar como lido</button>'}</div>
   <p class="m">${ss.length} sessão(ões) · ${hm(min)} · ${ns.length} nota(s)</p>${ns.slice(0,3).map(n=>`<p class="ref"><b>${n.page?"pág. "+esc(n.page)+": ":""}</b>${esc(n.text)}</p>`).join("")}${ns.length>3?`<button type="button" class="lk" data-act="read">Ver todas as notas e sessões</button>`:""}</section>
   ${mine?`<section class="ppsec"><h3>Meu exemplar</h3><dl class="ppdl">${mine}</dl></section>`:""}${r.review?`<section class="ppsec"><h3>Minha resenha</h3><p class="desc">${esc(r.review)}</p></section>`:""}`}
-function readDlg(id,focusNote){const b=books.find(x=>x.id===id);if(!b)return;const d=$("#dlg");d.className="";
+function readDlg(id,focusNote,force){const b=books.find(x=>x.id===id);if(!b)return;if(isBible(b)&&!force){bibSel=id;try{localStorage.setItem("bibSel",id)}catch{}return bibleDlg(null,focusNote)}const d=$("#dlg");d.className="";
  d.innerHTML=`<h2>${esc(label(b))}</h2><p class="m" id="rdp"></p>
  <div class="rtimer"><div id="rtc" class="rtc">00:00:00</div><div class="rtb"><button type="button" id="rts" class="pri">Iniciar</button><button type="button" id="rtp" hidden>Pausar</button><button type="button" id="rtr">Zerar</button></div></div>
  <fieldset><legend>Salvar sessão de leitura</legend><div class="g"><label>Data<input type="date" id="rsd" value="${today()}"></label><label>Tempo (minutos)<input type="number" id="rsm" min="0" step="1"></label><label>Da página<input type="number" id="rsf" min="0" value="${b.pagesRead||0}"></label><label>Até a página<input type="number" id="rst" min="0" ${b.pages?`max="${b.pages}"`:""} value="${b.pagesRead||""}"></label></div>
@@ -1284,6 +1285,59 @@ function fabUpd(){const y=scrollY,can=!$("#selb").hidden&&!$("#tools").hidden,ba
 addEventListener("scroll",fabUpd,{passive:true});
 $("#fabsel").onclick=()=>$("#selb").click();$("#selx").onclick=()=>$("#selb").click();
 $("#fabtop").onclick=()=>scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});
+
+/* ---------- Leitura da Bíblia: capítulos lidos, tempo e qual Bíblia ---------- */
+const BIB=[["GN","Gênesis",50],["EX","Êxodo",40],["LV","Levítico",27],["NM","Números",36],["DT","Deuteronômio",34],["JS","Josué",24],["JZ","Juízes",21],["RT","Rute",4],["1SM","1 Samuel",31],["2SM","2 Samuel",24],["1RS","1 Reis",22],["2RS","2 Reis",25],["1CR","1 Crônicas",29],["2CR","2 Crônicas",36],["ED","Esdras",10],["NE","Neemias",13],["ET","Ester",10],["JB","Jó",42],["SL","Salmos",150],["PV","Provérbios",31],["EC","Eclesiastes",12],["CT","Cantares de Salomão",8],["IS","Isaías",66],["JR","Jeremias",52],["LM","Lamentações",5],["EZ","Ezequiel",48],["DN","Daniel",12],["OS","Oseias",14],["JL","Joel",3],["AM","Amós",9],["OB","Obadias",1],["JN","Jonas",4],["MQ","Miqueias",7],["NA","Naum",3],["HC","Habacuque",3],["SF","Sofonias",3],["AG","Ageu",2],["ZC","Zacarias",14],["ML","Malaquias",4],
+["MT","Mateus",28],["MC","Marcos",16],["LC","Lucas",24],["JO","João",21],["AT","Atos",28],["RM","Romanos",16],["1CO","1 Coríntios",16],["2CO","2 Coríntios",13],["GL","Gálatas",6],["EF","Efésios",6],["FP","Filipenses",4],["CL","Colossenses",4],["1TS","1 Tessalonicenses",5],["2TS","2 Tessalonicenses",3],["1TM","1 Timóteo",6],["2TM","2 Timóteo",4],["TT","Tito",3],["FM","Filemom",1],["HB","Hebreus",13],["TG","Tiago",5],["1PE","1 Pedro",5],["2PE","2 Pedro",3],["1JO","1 João",5],["2JO","2 João",1],["3JO","3 João",1],["JD","Judas",1],["AP","Apocalipse",22]];
+const BIBOT=39,BIBT=BIB.reduce((a,x)=>a+x[2],0),BIBOTT=BIB.slice(0,BIBOT).reduce((a,x)=>a+x[2],0),BIBFLAT=BIB.flatMap(([c,,n])=>Array.from({length:n},(_,i)=>c+":"+(i+1)));
+const isBible=b=>b.tipo==="biblia"||/b[ií]blia/i.test(b.title||"")||sp(b.categories).some(c=>/b[ií]blia/i.test(c));
+let bibSel=+(localStorage.getItem("bibSel")||0),bibAll=false;const bibOpen=new Set();
+const bibList=()=>own().filter(b=>bibAll||isBible(b)),bibCur=()=>{const l=bibList();return l.find(b=>b.id===bibSel)||l.find(b=>status(b)==="Lendo")||l[0]||null};
+const bibCnt=b=>{const m=b.chRead||{};let n=0,ot=0;BIB.forEach(([c],i)=>{const k=Object.keys(m[c]||{}).length;n+=k;if(i<BIBOT)ot+=k});return {n,ot,nt:n-ot}};
+function bibNext(b){const m=b.chRead||{},rd=k=>{const [c,n]=k.split(":");return m[c]&&m[c][n]};let s=b.bibLast?BIBFLAT.indexOf(b.bibLast)+1:0;if(s<0)s=0;for(let i=0;i<BIBFLAT.length;i++){const k=BIBFLAT[(s+i)%BIBFLAT.length];if(!rd(k))return k}return null}
+const bibName=k=>{const [c,n]=k.split(":");return `${(BIB.find(x=>x[0]===c)||[])[1]} ${n}`};
+function bibStats(b){const c=bibCnt(b),pct=Math.round(c.n/BIBT*100),ss=b.sessions||[],min=ss.reduce((a,x)=>a+(+x.min||0),0),sb=ss.filter(x=>x.ref),nx=bibNext(b);
+ return `<div class="kpis"><div class="kpi"><b>${c.n}/${BIBT}</b><span>capítulos lidos (${pct}%)</span></div><div class="kpi"><b>${Math.round(c.ot/BIBOTT*100)}%</b><span>Antigo Testamento</span></div><div class="kpi"><b>${Math.round(c.nt/(BIBT-BIBOTT)*100)}%</b><span>Novo Testamento</span></div><div class="kpi"><b>${hm(min)}</b><span>tempo de leitura (${sb.length} registros)</span></div>${b.bibRounds?`<div class="kpi"><b>${b.bibRounds+1}ª</b><span>leitura</span></div>`:""}</div><div class="bar"><i style="width:${pct}%"></i></div>
+ <div class="homeq"><button type="button" class="pri" data-bib="reg">⏱ Registrar leitura</button>${nx?`<button type="button" data-bib="next" data-ref="${nx}">Continuar: ${esc(bibName(nx))}</button>`:""}<button type="button" data-bib="round">Começar nova leitura</button></div>`}
+function vBiblia(){const l=bibList(),b=bibCur();
+ if(!b){$("#main").innerHTML=`<h2 style="margin-top:0">Leitura da Bíblia</h2><div class="empty">Nenhuma Bíblia encontrada no seu acervo.<br><br>Cadastre uma Bíblia (tipo “Bíblia”) ou marque a categoria “Bíblia” em um livro seu.<br><br><button type="button" class="pri" data-bib="new">Cadastrar uma Bíblia</button> <label class="ck2"><input type="checkbox" id="ball"> Escolher entre todos os livros do acervo</label></div>`;return}
+ const grp=(t,a,z)=>`<h3 class="hh">${t}</h3>`+BIB.slice(a,z).map(([c,n,tt])=>{const m=(b.chRead||{})[c]||{},k=Object.keys(m).length;return `<details class="bk" data-bk="${c}" ${bibOpen.has(c)?"open":""}><summary><span>${n}</span><span class="m cnt">${k}/${tt}</span><span class="bar mini"><i style="width:${Math.round(k/tt*100)}%"></i></span></summary><div class="chs">${Array.from({length:tt},(_,i)=>`<button type="button" class="chb${m[i+1]?" on":""}" data-ch="${c}:${i+1}"${m[i+1]?` title="Lido em ${fmtD(m[i+1])}"`:""}>${i+1}</button>`).join("")}</div><div class="homeq"><button type="button" class="lk" data-bkall="${c}">Marcar livro inteiro</button><button type="button" class="lk" data-bkclr="${c}">Desmarcar</button></div></details>`}).join("");
+ const hist=(b.sessions||[]).filter(x=>x.ref).slice().sort((x,y)=>(y.date+(y.time||"")).localeCompare(x.date+(x.time||""))).slice(0,10);
+ $("#main").innerHTML=`<h2 style="margin-top:0">Leitura da Bíblia</h2><div class="hero"><label class="fl" style="max-width:420px">Bíblia que estou lendo<select id="bsel">${l.map(x=>`<option value="${x.id}" ${x.id===b.id?"selected":""}>${esc(label(x))}${x.publisher?" — "+esc(x.publisher):""}</option>`).join("")}</select></label><label class="ck2"><input type="checkbox" id="ball" ${bibAll?"checked":""}> Mostrar todos os livros do acervo na lista</label><div id="bst">${bibStats(b)}</div></div>
+ ${hist.length?`<h3 class="hh">Últimas leituras</h3>${hist.map(x=>`<div class="rh"><span>${fmtD(x.date)}${x.time?" "+x.time:""} — <b>${esc(x.ref)}</b>${x.min?" · "+hm(x.min):""}</span></div>`).join("")}`:""}
+ ${grp("Antigo Testamento",0,BIBOT)}${grp("Novo Testamento",BIBOT,BIB.length)}`}
+function bibPart(c){const b=bibCur();if(!b)return;const bk=BIB.find(x=>x[0]===c),m=(b.chRead||{})[c]||{},k=Object.keys(m).length,d=document.querySelector(`[data-bk="${c}"]`);
+ if(d){d.querySelector(".cnt").textContent=k+"/"+bk[2];d.querySelector(".bar i").style.width=Math.round(k/bk[2]*100)+"%"}$("#bst").innerHTML=bibStats(b)}
+function bibleDlg(pre,focusNote){const b=bibCur();if(!b)return toast("Cadastre ou escolha uma Bíblia no seu acervo");const d=$("#dlg");d.className="";const nx=pre||bibNext(b)||BIBFLAT[0],[pc,pch]=nx.split(":"),bi=Math.max(0,BIB.findIndex(x=>x[0]===pc));
+ d.innerHTML=`<h2>Registrar leitura da Bíblia</h2><p class="m">${esc(label(b))}</p><div class="rtimer"><div id="rtc" class="rtc">00:00:00</div><div class="rtb"><button type="button" id="rts" class="pri">Iniciar</button><button type="button" id="rtp" hidden>Pausar</button><button type="button" id="rtr">Zerar</button></div></div>
+ <fieldset><legend>Capítulos lidos</legend><div class="g"><label class="full">Livro<select id="bkb">${BIB.map(([c,n],i)=>`<option value="${c}" ${i===bi?"selected":""}>${n}</option>`).join("")}</select></label><label>Do capítulo<input type="number" id="bkf" min="1" value="${pch}"></label><label>Até o capítulo<input type="number" id="bkt" min="1" value="${pch}"></label><label>Data<input type="date" id="bkd" value="${today()}"></label><label>Tempo (minutos)<input type="number" id="bkm" min="0"></label><label class="full">Nota (opcional)<textarea id="bkn" rows="2" placeholder="O que você aprendeu nesta leitura?"></textarea></label></div>
+  <p class="m" id="bkp"></p><div class="ft"><button type="button" id="bkpg">Registrar por páginas</button><span class="sp"></span><button type="button" id="bkx">Cancelar</button><button type="button" id="bks" class="pri">Salvar leitura</button></div></fieldset>`;
+ if(!d.open)d.showModal();const id=b.id,prev=()=>{const bk=BIB.find(x=>x[0]===$("#bkb").value),f=+$("#bkf").value,t=+$("#bkt").value;$("#bkp").textContent=f>=1&&t>=f&&t<=bk[2]?`Marcará ${bk[1]} ${f===t?f:f+"–"+t} (${t-f+1} capítulo${t>f?"s":""}).`:`${bk[1]} tem ${bk[2]} capítulos.`};["bkb","bkf","bkt"].forEach(x=>$("#"+x).addEventListener("input",prev));prev();
+ const upd=()=>{const t=rtGet(),m=t&&t.id===id;$("#rtc").textContent=fmtT(m?rtMs(t):0);$("#rts").textContent=m&&t.t0?"Em andamento…":(m&&t.acc?"Continuar":"Iniciar");$("#rts").disabled=!!(m&&t.t0);$("#rtp").hidden=!(m&&t.t0)};
+ const iv=setInterval(()=>{if(!d.open||!$("#rtc"))return clearInterval(iv);upd()},500);d.addEventListener("close",()=>{clearInterval(iv);render()},{once:true});upd();
+ $("#rts").onclick=()=>{const t=rtGet();if(t&&t.id!==id&&!confirm("Há um cronômetro de outro livro. Substituir?"))return;const m=t&&t.id===id?t:{id,acc:0,t0:0};m.t0=Date.now();rtSet(m);upd()};
+ $("#rtp").onclick=()=>{const t=rtGet();if(!t||t.id!==id)return;t.acc=rtMs(t);t.t0=0;rtSet(t);$("#bkm").value=Math.max(1,Math.round(t.acc/60000));upd()};
+ $("#rtr").onclick=()=>{rtSet(null);$("#bkm").value="";upd()};
+ $("#bkx").onclick=()=>d.close();$("#bkpg").onclick=()=>readDlg(id,false,true);
+ $("#bks").onclick=async()=>{const code=$("#bkb").value,bk=BIB.find(x=>x[0]===code),f=+$("#bkf").value,t=+$("#bkt").value;if(!(f>=1&&t>=f&&t<=bk[2]))return toast(`Informe capítulos de 1 a ${bk[2]}`);
+  const date=$("#bkd").value||today(),tm=rtGet();let min=+$("#bkm").value;if(!min&&tm&&tm.id===id)min=Math.max(1,Math.round(rtMs(tm)/60000));
+  b.chRead=b.chRead||{};b.chRead[code]=b.chRead[code]||{};const chs=[];for(let i=f;i<=t;i++){if(!b.chRead[code][i])b.chRead[code][i]=date;chs.push(code+":"+i)}
+  const now=new Date(),pad=n=>String(n).padStart(2,"0"),ref=`${bk[1]} ${f===t?f:f+"–"+t}`;b.sessions=[...(b.sessions||[]),{id:Date.now(),date,time:pad(now.getHours())+":"+pad(now.getMinutes()),min:min||0,ref,ch:chs}];
+  b.bibLast=code+":"+t;if(!b.start)b.start=date;if(!b.readState||["Não lido","Pausado","Desisti"].includes(b.readState))b.readState="Lendo";
+  const nt=$("#bkn").value.trim();if(nt)b.notes=[...(b.notes||[]),{id:Date.now()+1,date,page:ref,text:nt}];if(tm&&tm.id===id)rtSet(null);
+  await saveBook(b);toast(`${ref} registrado`);if(bibCnt(b).n>=BIBT&&confirm("Você leu a Bíblia inteira! Marcar como lida?")){b.readState="Lido";b.end=date;b.bibRounds=b.bibRounds||0;await saveBook(b)}
+  d.close();if(view==="biblia")vBiblia()};
+ if(focusNote)$("#bkn").focus()}
+$("#main").addEventListener("click",async e=>{const t=e.target;
+ const c=t.closest("[data-ch]");if(c&&view==="biblia"){const b=bibCur();if(!b)return;const [code,n]=c.dataset.ch.split(":");b.chRead=b.chRead||{};b.chRead[code]=b.chRead[code]||{};if(b.chRead[code][n]){delete b.chRead[code][n];c.classList.remove("on");c.removeAttribute("title")}else{b.chRead[code][n]=today();c.classList.add("on");c.title="Lido em "+fmtD(today())}b.bibLast=code+":"+n;bibPart(code);await saveBook(b);return}
+ const ba=t.closest("[data-bkall],[data-bkclr]");if(ba&&view==="biblia"){const b=bibCur();if(!b)return;const code=ba.dataset.bkall||ba.dataset.bkclr,bk=BIB.find(x=>x[0]===code);b.chRead=b.chRead||{};
+  if(ba.dataset.bkall){b.chRead[code]=b.chRead[code]||{};for(let i=1;i<=bk[2];i++)if(!b.chRead[code][i])b.chRead[code][i]=today()}else{if(!confirm(`Desmarcar todos os capítulos de ${bk[1]}?`))return;delete b.chRead[code]}bibOpen.add(code);await saveBook(b);return vBiblia()}
+ const bb=t.closest("[data-bib]");if(!bb||view!=="biblia")return;const a=bb.dataset.bib,b=bibCur();
+ if(a==="reg")return bibleDlg();if(a==="next")return bibleDlg(bb.dataset.ref);
+ if(a==="new")return edit(null,"books",{tipo:"biblia",title:"Bíblia",copies:1,added:today(),language:"Pt-Br",format:"Capa dura",edition:"1ª ed.",categories:"Bíblia",purchases:[{}]});
+ if(a==="round"&&b&&confirm("Começar uma nova leitura? As marcações de capítulos serão zeradas (o histórico de sessões é mantido).")){b.bibRounds=(b.bibRounds||0)+1;b.chRead={};b.bibLast="";await saveBook(b);vBiblia()}});
+$("#main").addEventListener("change",e=>{if(view!=="biblia")return;if(e.target.id==="bsel"){bibSel=+e.target.value;try{localStorage.setItem("bibSel",bibSel)}catch{}vBiblia()}else if(e.target.id==="ball"){bibAll=e.target.checked;vBiblia()}});
+$("#main").addEventListener("toggle",e=>{const d=e.target;if(d.dataset&&d.dataset.bk){d.open?bibOpen.add(d.dataset.bk):bibOpen.delete(d.dataset.bk)}},true);
 
 /* ---------- Login e inicialização ---------- */
 const authBox=(msg,err)=>{$("#auth").hidden=false;$("#am").textContent=msg||"";$("#ae").textContent=err||""};
