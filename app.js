@@ -9,8 +9,10 @@ const workKey=b=>norm([b.tipo||"livro",b.title,b.tipo==="revista"?[b.number,b.vo
 const same=b=>workKey(b)+(b.tipo==="revista"?"":"|"+edKey(b.edition));
 /* filtros: [chave, rótulo, função que extrai os valores de cada item] */
 const FAC=[["shelf","Prateleira",b=>[b.shelf]],["author","Autor",b=>sp(b.authors).map(x=>nice(x))],["translator","Tradutor",b=>sp(b.translators)],
-["contrib","Organizador / ilustrador",b=>[...sp(b.editors),...sp(b.illustrators)]],["publisher","Editora",b=>[b.publisher]],["year","Ano de publicação",b=>[yr(b)]],["collection","Coleção",b=>[b.collection]],
-["category","Categoria",b=>sp(b.categories)],["tag","Etiqueta",b=>[...new Set([...(b.tags||[]),...(b.ctags||[])])]],["person","Pessoa (qualquer função)",b=>[...sp(b.authors),...sp(b.editors),...sp(b.translators),...sp(b.illustrators),...sp(b.contrib)].map(x=>nice(x))]];
+["contrib","Comentarista / articulista / ilustrador",b=>[...sp(b.editors),...sp(b.illustrators)]],["publisher","Editora",b=>[b.publisher]],["year","Ano de publicação",b=>[yr(b)]],["collection","Coleção",b=>[b.collection]],
+["category","Categoria",b=>sp(b.categories)],["tag","Etiqueta",b=>[...new Set([...(b.tags||[]),...(b.ctags||[])])]],["person","Pessoa (qualquer função)",b=>[...sp(b.authors),...sp(b.editors),...sp(b.translators),...sp(b.illustrators),...sp(b.contrib)].map(x=>nice(x))],["colab","Colaboradores",b=>sp(b.contrib).map(x=>nice(x))],["format","Formato",b=>[b.format]],["language","Idioma",b=>[b.language]],
+["rstatus","Status de leitura",b=>[status(b)],1],["loan","Emprestei / Peguei emprestado",b=>[...(b.loans||[]).map(x=>x.dir||"Emprestei"),...(isBorr(b)?["Emprestado a mim"]:[])],1],["acq","Comprei / Presenteado",b=>(b.purchases||[]).map(x=>x.kind||(x.gift?"Presenteado":"Comprei")),1],["sale","Vendido / Doado",b=>(b.sales||[]).map(x=>x.kind||"Vendido"),1],
+["rated","Avaliado / Revisado",b=>[b.rating>0?"Avaliado":"Não avaliado",b.review?"Revisado (com resenha)":"Sem resenha"],1],["cond","Condição",b=>(b.purchases||[]).map(x=>x.state),1],["signed","Autografado / Não assinado",b=>[b.signed?"Autografado":"Não assinado"],1],["cited","Citado em outros livros",b=>[isCited(b)?"Citado":"Não citado"],1],["ncopies","Várias cópias",b=>[(+b.copies||1)>1||copiesOf(b).length?"Várias cópias":"Uma cópia"],1]];
 let db,books=[],goals=[],catalog=[],view="inicio",mode="grade",shelfMode="estante",impMode="add",impDest="books",F={q:"",tipo:"",status:"",sort:"title",hits:null};
 FAC.forEach(([k])=>F[k]="");
 let cur=null,stack=[],IDX={isbn:new Map(),cat:new Map(),key:new Map()};
@@ -118,9 +120,9 @@ function render(){chrome();renderSide();
   const list=["livros","desejos","explorar"].includes(view);
   $("#tools").hidden=!list;$("#exp").hidden=view!=="explorar";
   const P=pool();
-  $("#facets").innerHTML=(()=>{const GR=[["Pessoas",["author","translator","contrib","person"]],["Publicação",["publisher","year","collection"]],["Classificação",["category","tag"]]],used=new Set(GR.flatMap(g=>g[1])),
+  $("#facets").innerHTML=(()=>{const GR=[["Pessoas",["author","translator","contrib","colab","person"]],["Publicação",["publisher","year","collection","language"]],["Classificação",["category","tag","format"]],["Meu exemplar",["rstatus","loan","acq","sale","rated","cond","signed","cited","ncopies"]]],used=new Set(GR.flatMap(g=>g[1])),
    sel=([k,l,g])=>{const m=tally(P.flatMap(g).filter(Boolean)),e=P.filter(b=>!g(b).filter(Boolean).length).length;return (m.size||e)?`<label>${l}<select data-f="${k}"><option value="">Todos</option>${e?`<option value="__vazio__" ${F[k]==="__vazio__"?"selected":""}>(vazio) (${e})</option>`:""}${[...m].map(([v,c])=>`<option value="${esc(v)}" ${F[k]===v?"selected":""}>${esc(v)} (${c})</option>`).join("")}</select></label>`:""},
-   grp=(t,ks)=>{const h=FAC.filter(f=>ks.includes(f[0])).map(sel).join("");return h?`<fieldset class="fg"><legend>${t}</legend><div class="fgrid">${h}</div></fieldset>`:""};
+   grp=(t,ks)=>{if(t==="Meu exemplar"&&view==="explorar")return"";const h=FAC.filter(f=>ks.includes(f[0])).map(sel).join("");return h?`<fieldset class="fg"><legend>${t}</legend><div class="fgrid">${h}</div></fieldset>`:""};
    return GR.map(([t,ks])=>grp(t,ks)).join("")+grp("Outros",FAC.map(f=>f[0]).filter(k=>!used.has(k)))+'<button id="clr">Limpar filtros</button>'})();
   const sb=$("#stbar");sb.hidden=view==="explorar"||!list;
   if(!sb.hidden){const base=filtered(true);
@@ -129,8 +131,8 @@ function render(){chrome();renderSide();
   $("#main").className="";
   ({emprestados:vEmprestados,biblia:vBiblia,saidos:vSaidos,inicio:vInicio,gerenciar:vGerenciar,editoras:vEditoras,colecoes:vColecoes,autores:vAutores,livros:vLivros,desejos:vLivros,explorar:vLivros,prateleiras:()=>vGroup("shelf"),etiquetas:()=>vGroup("tag"),stats:vStats,metas:vMetas})[view]();
 }
-function vLivros(){const l=filtered(),ex=view==="explorar";$("#main").className=mode==="grade"?"grid":mode==="lista"?"lista":"tabela";
-  $("#main").innerHTML=l.length?(mode==="tabela"?tblHtml(l):l.map(card).join("")):`<div class="empty">${ex?(catalog.length?"Nada encontrado no catálogo. Use “Buscar na internet” para trazer novos livros.":"O catálogo está vazio. Use “Buscar na internet”, importe uma planilha ou JSON para o catálogo, ou cadastre manualmente."):books.length?"Nenhum item encontrado com esses filtros.":"Sua estante está vazia. Clique em “Novo item” para começar ou importe um backup."}</div>`;
+function vLivros(){const l=filtered(),ex=view==="explorar";$("#main").className=mode==="grade"?"grid":mode==="lista"?"lista":mode==="grupos"?"grupos":"tabela";
+  $("#main").innerHTML=l.length?(mode==="tabela"?tblHtml(l):mode==="grupos"?grpHtml(l):l.map(card).join("")):`<div class="empty">${ex?(catalog.length?"Nada encontrado no catálogo. Use “Buscar na internet” para trazer novos livros.":"O catálogo está vazio. Use “Buscar na internet”, importe uma planilha ou JSON para o catálogo, ou cadastre manualmente."):books.length?"Nenhum item encontrado com esses filtros.":"Sua estante está vazia. Clique em “Novo item” para começar ou importe um backup."}</div>`;
   $("#cnt").textContent=`${l.length} ${ex?"no catálogo":view==="desejos"?"na lista de desejo":"itens"}`;
   markSel();$("#hitbar").innerHTML=F.hits?'<span class="m">Mostrando os resultados da última busca online.</span> <button id="allc">Ver todo o catálogo</button>':""}
 const hh=s=>[...String(s)].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
@@ -618,7 +620,7 @@ function chrome(){syncSort();uiFilters();const ex=view==="explorar",can=(user&&(
  $("#addi").hidden=!user;$("#sidb").hidden=!["livros","desejos","explorar"].includes(view);$("#in").hidden=!!user;$("#out").hidden=!user;$("#add").hidden=!user;$("#bk").hidden=!user;$("#rnd").hidden=!user;
  $$("#tabs button").forEach(b=>b.hidden=b.id!=="menub"&&!user&&!["inicio","explorar","autores","colecoes","editoras"].includes(b.dataset.v));$$("#tabs .tsep").forEach(s=>s.hidden=!user);$$("#tabs button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===view?"page":"false"));saveUI();
  if(!can){selMode=false;sel.clear()}
- $("#selb").hidden=!can;$("#selcat").hidden=ex;$("#selw").hidden=$("#selo").hidden=!ex;$("#selm").hidden=$("#seld").hidden=ex&&!admin;$("#selact").hidden=!selMode;$("#selb").textContent=selMode?"Sair da seleção":"Selecionar";$("#cfg").hidden=mode!=="lista";$$("#vseg button").forEach(b=>{const on=b.dataset.vm===mode;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});$("#qx").hidden=!$("#q").value;fabUpd();curTab()}
+ $("#selb").hidden=!can;$("#selcat").hidden=ex;$("#selw").hidden=$("#selo").hidden=!ex;$("#selm").hidden=$("#seld").hidden=$("#selmg").hidden=ex&&!admin;$("#selact").hidden=!selMode;$("#selb").textContent=selMode?"Sair da seleção":"Selecionar";$("#cfg").hidden=mode!=="lista";$$("#vseg button").forEach(b=>{const on=b.dataset.vm===mode;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});$("#qx").hidden=!$("#q").value;fabUpd();curTab();$("#gbw").hidden=mode!=="grupos"}
 const markSel=()=>{$$("#main [data-id]").forEach(e=>e.classList.toggle("sel",selMode&&sel.has(+e.dataset.id)));$("#selc").textContent=sel.size+" selecionado(s)"};
 function bulk(){const ex=view==="explorar",ids=[...sel];if(!ids.length)return toast("Selecione itens primeiro");
  const FD=[["categories","Categorias",1],["tags","Minhas etiquetas",1],["ctags","Etiquetas do catálogo (compartilhadas)",1],["authors","Autores",1],["translators","Tradutores",1],["shelf","Prateleira"],["publisher","Editora"],["format","Formato"],["language","Idioma"],["collection","Coleção"],["city","Local"],["pubDate","Ano"]].filter(([k])=>!(ex&&(k==="tags"||k==="shelf"))),d=$("#dlg");
@@ -1027,8 +1029,8 @@ document.addEventListener("keydown",e=>{if(e.key==="/"&&!e.ctrlKey&&!e.metaKey&&
 
 /* ---------- Barra de ferramentas, tabela, ordenação por tela ---------- */
 const UI=(()=>{try{const u=JSON.parse(localStorage.getItem("ui"))||{};u.sorts=u.sorts||{};return u}catch{return{sorts:{}}}})();
-const saveUI=()=>{try{localStorage.setItem("ui",JSON.stringify({sorts:UI.sorts,mode,sideOn,tbl:UI.tbl}))}catch{}};
-if(["grade","lista","tabela"].includes(UI.mode))mode=UI.mode;if(typeof UI.sideOn==="boolean")sideOn=UI.sideOn;
+const saveUI=()=>{try{localStorage.setItem("ui",JSON.stringify({sorts:UI.sorts,mode,sideOn,tbl:UI.tbl,gb:GB}))}catch{}};
+if(["grade","lista","tabela","grupos"].includes(UI.mode))mode=UI.mode;if(typeof UI.sideOn==="boolean")sideOn=UI.sideOn;
 const DEF={livros:"pdate",desejos:"cad",explorar:"cad"};let lastV=null;
 function syncSort(){if(view===lastV)return;lastV=view;const s=UI.sorts[view]||DEF[view];if(s&&SK[s]){F.sort=s;$("#so").value=s}}
 $("#so").addEventListener("change",e=>{UI.sorts[view]=e.target.value;saveUI()});
@@ -1398,6 +1400,41 @@ $("#drawer").onclick=e=>{if(e.target.id==="dclose")return menuOpen(false);const 
  if(t.dataset.v)return $("#tabs").onclick({target:t});const a=t.dataset.dact;({new:()=>$("#add").click(),quick:()=>$("#addi").click(),import:()=>importWizard(),bk:()=>$("#bk").click(),out:()=>$("#out").click(),in:()=>$("#in").click()})[a]()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#drawer").hidden)menuOpen(false)});
 function curTab(){const x=MENU.flatMap(g=>g[1]).find(([v])=>v===view);$("#curtab").textContent=x&&!PRIMV.includes(view)?"› "+x[1]:""}
+
+/* ---------- Filtros do exemplar, mesclar livros e visão agrupada ---------- */
+let CITED=null;const citedSet=()=>{if(!CITED){CITED=new Set([...books,...catalog].flatMap(x=>(x.refs||[]).map(r=>r.k)));setTimeout(()=>{CITED=null},0)}return CITED};
+const isCited=b=>{const s=citedSet();return view==="explorar"?s.has("c:"+b.id):(s.has("b:"+b.id)||(b.catId!=null&&s.has("c:"+b.catId)))};
+async function mergeCat(keep,drops){const k=catalog.find(c=>c.id===keep),ds=drops.map(i=>catalog.find(c=>c.id===i)).filter(Boolean);
+ ds.forEach(d=>{SH.forEach(f=>{if((k[f]===undefined||k[f]===""||(Array.isArray(k[f])&&!k[f].length))&&d[f])k[f]=d[f]});k.ctags=[...new Set([...(k.ctags||[]),...(d.ctags||[])])]});k.sy=1;await putStrict("catalog",k);
+ for(const d of ds)for(const p of precos.filter(x=>x.cat===d.id))await addPrice(keep,p);
+ const dk=drops.map(i=>"c:"+i),fix=x=>{let ch=false;(x.refs||[]).forEach(r=>{if(dk.includes(r.k)){r.k="c:"+keep;ch=true}});return ch},bc=books.filter(b=>drops.includes(b.catId)),br=books.filter(fix),cr=catalog.filter(fix);bc.forEach(b=>b.catId=keep);
+ const bs=[...new Set([...bc,...br])];if(bs.length)await store("books").putMany(bs);if(cr.length)await store("catalog").putMany(cr);await store("catalog").delMany(drops)}
+async function mergeOwned(keep,drops){let n=Math.max(1,+keep.copies||1);
+ for(const o of drops){n+=Math.max(1,+o.copies||1);["purchases","sales","loans","notes","sessions"].forEach(k=>{if((o[k]||[]).length)keep[k]=[...(keep[k]||[]),...o[k]]});mergeBlank(keep,o);
+  keep.tags=[...new Set([...(keep.tags||[]),...(o.tags||[])])];["shelf","rating","review","start","end","readState","pagesRead"].forEach(f=>{if((keep[f]===undefined||keep[f]===""||keep[f]===0)&&o[f])keep[f]=o[f]});
+  if(o.chRead){keep.chRead=keep.chRead||{};Object.entries(o.chRead).forEach(([c,m])=>{keep.chRead[c]={...m,...(keep.chRead[c]||{})}})}}
+ keep.copies=n;await saveBook(keep);await store("books").delMany(drops.map(o=>o.id));await pushCat(keep)}
+function mergeSel(){const ex=view==="explorar",arr=ex?catalog:books,l=[...sel].map(i=>arr.find(x=>x.id===i)).filter(Boolean);if(l.length<2)return toast("Selecione 2 ou mais livros para mesclar");const d=$("#dlg");d.className="";
+ d.innerHTML=`<h2>Mesclar ${l.length} livros</h2><p class="m">Escolha o registro que será <b>mantido</b>. Os campos em branco dele são completados com os dos outros; ${ex?"preços, vínculos e referências passam para ele":"os exemplares, compras, vendas, empréstimos, notas e sessões são somados"}. Os outros registros são removidos. Vale para livros com títulos diferentes também.</p>
+ ${l.map((b,i)=>`<label class="ck2 mgl"><input type="radio" name="mgk" value="${b.id}" ${i===0?"checked":""}><span>${esc(label(b))} <span class="m">— ${esc(sp(b.authors).map(nice).join(", "))} · ${esc(b.publisher||"")} · ISBN ${esc(b.isbn||"—")}</span></span></label>`).join("")}
+ <div class="ft"><span class="sp"></span><button type="button" id="mgx">Cancelar</button><button type="button" id="mgo" class="pri">Mesclar</button></div>`;
+ d.showModal();$("#mgx").onclick=()=>d.close();
+ $("#mgo").onclick=async()=>{const keep=+d.querySelector("input[name=mgk]:checked").value,drops=l.map(b=>b.id).filter(i=>i!==keep);if(!confirm(`Mesclar ${l.length} registros em um só? Esta ação não pode ser desfeita.`))return;$("#mgo").disabled=true;
+  try{if(ex)await mergeCat(keep,drops);else await mergeOwned(books.find(b=>b.id===keep),drops.map(i=>books.find(b=>b.id===i)).filter(Boolean))}catch(e){toast("Não consegui mesclar: "+(e.message||e));$("#mgo").disabled=false;return}
+  d.close();sel.clear();selMode=false;await load();toast("Livros mesclados")}}
+$("#selmg").onclick=mergeSel;
+/* visão agrupada */
+let GB="category";const GOP=new Set();
+const gKeys={category:b=>sp(b.categories),tag:b=>[...new Set([...(b.tags||[]),...(b.ctags||[])])],collection:b=>[b.collection],author:b=>sp(b.authors).map(nice),publisher:b=>[b.publisher],format:b=>[b.format],language:b=>[b.language],rstatus:b=>[status(b)]},
+ gNone={category:"Sem categoria",tag:"Sem etiqueta",collection:"Sem coleção",author:"Sem autor",publisher:"Sem editora",format:"Sem formato",language:"Sem idioma",rstatus:"—"};
+function grpHtml(l){const f=gKeys[GB]||gKeys.category,none=gNone[GB],m=new Map();l.forEach(b=>{let ks=f(b).filter(Boolean);if(!ks.length)ks=[none];ks.forEach(k=>{if(!m.has(k))m.set(k,[]);m.get(k).push(b)})});
+ const names=[...m.keys()].sort((a,b)=>(a===none)-(b===none)||((/b[ií]blia/i.test(b)?1:0)-(/b[ií]blia/i.test(a)?1:0))||norm(a).localeCompare(norm(b),"pt-BR")),
+ item=b=>`<div class="ci" data-id="${b.id}" tabindex="0" role="button"><div class="cw">${cover(b)}${view==="livros"&&status(b)==="Lido"?'<span class="cb ok">Lido</span>':""}</div><div class="pprt">${esc(label(b))}</div></div>`,
+ sec=(k,it)=>{const o=GOP.has(k);return `<section class="colc"><div class="pph"><h3>${esc(k)} <span class="m">(${it.length})</span></h3><button type="button" class="lk" data-gt="${esc(k)}">${o?"Mostrar menos":"Ver todos"}</button></div><div class="car">${o?"":'<button type="button" class="cn" data-cs="-1" aria-label="Anterior">‹</button>'}<div class="ctrack${o?" wrap":""}">${it.map(item).join("")}</div>${o?"":'<button type="button" class="cn" data-cs="1" aria-label="Próximo">›</button>'}</div></section>`};
+ return `<p class="m" style="margin:0 0 10px">${m.size} grupo(s). Cada livro aparece em todos os grupos a que pertence; os grupos de Bíblias vêm primeiro.</p>`+names.map(k=>sec(k,m.get(k))).join("")+sec("Todos os livros",l)}
+$("#main").addEventListener("click",e=>{const t=e.target.closest("[data-gt]");if(!t)return;const k=t.dataset.gt;GOP.has(k)?GOP.delete(k):GOP.add(k);render()});
+$("#gby").addEventListener("change",e=>{GB=e.target.value;GOP.clear();saveUI();render()});
+if(UI.gb&&gKeys[UI.gb])GB=UI.gb;$("#gby").value=GB;
 
 /* ---------- Login e inicialização ---------- */
 const authBox=(msg,err)=>{$("#auth").hidden=false;$("#am").textContent=msg||"";$("#ae").textContent=err||""};

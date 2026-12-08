@@ -351,3 +351,5 @@ body.selmode{padding-bottom:calc(var(--selh,80px) + 16px)}body.selmode #fab{bott
 #drawer .dh{display:flex;justify-content:space-between;align-items:center;font:700 1.15rem Georgia,serif;margin-bottom:6px}#drawer .dh button{border:0;background:none;font-size:1.6rem;line-height:1;padding:2px 10px;color:var(--mute)}
 #drawer h3{font:600 .75rem system-ui;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:16px 6px 4px}
 .dm{display:block;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:11px 12px;font-size:1rem}.dm:hover{background:var(--card)}.dm[aria-current=page]{background:var(--acc);color:var(--onacc);font-weight:600}
+
+main.grupos{display:block}.ctrack.wrap{flex-wrap:wrap;overflow:visible}.mgl{display:flex;align-items:flex-start;gap:8px;margin:8px 0}.mgl input{margin-top:4px}
