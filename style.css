@@ -353,3 +353,11 @@ body.selmode{padding-bottom:calc(var(--selh,80px) + 16px)}body.selmode #fab{bott
 .dm{display:block;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:11px 12px;font-size:1rem}.dm:hover{background:var(--card)}.dm[aria-current=page]{background:var(--acc);color:var(--onacc);font-weight:600}
 
 main.grupos{display:block}.ctrack.wrap{flex-wrap:wrap;overflow:visible}.mgl{display:flex;align-items:flex-start;gap:8px;margin:8px 0}.mgl input{margin-top:4px}
+
+/* ---------- logo, menu em destaque, avaliação e capas ---------- */
+.top h1{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.logo{width:34px;height:34px;border-radius:8px;flex:none}
+#drawer .dh{display:flex;align-items:center;gap:8px}#drawer .dh img{width:30px;height:30px;border-radius:7px}#drawer .dh b{flex:1}
+#drawer h3{font:700 1rem Georgia,serif;text-transform:none;letter-spacing:0;color:var(--acc);margin:18px 0 6px;padding:7px 10px;border-left:4px solid var(--acc);background:rgba(36,95,143,.09);border-radius:0 8px 8px 0}
+.stars5{display:flex;gap:2px}.stars5 button{border:0;background:none;font-size:1.8rem;line-height:1;padding:2px 4px;color:var(--star)}.rwid{margin:0 0 10px}
+.cvrow{display:flex;gap:10px;flex-wrap:wrap}.cvt{padding:0;border:2px solid transparent;border-radius:6px;background:none}.cvt:hover,.cvt:focus-visible{border-color:var(--acc)}.cvt img{width:74px;aspect-ratio:2/3;object-fit:cover;border-radius:4px;display:block}
+.fp fieldset{margin:14px 0 0}

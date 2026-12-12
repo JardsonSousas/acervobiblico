@@ -167,29 +167,28 @@ function vMetas(){const y=new Date().getFullYear();
 /* ---------- Formulário ---------- */
 const PER=["","semanal","quinzenal","mensal","bimestral","trimestral","semestral","anual","especial"];
 /* [campo, rótulo, tipo, opções|"full", datalist, aplica-se a: l=livro r=revista p=só acervo pessoal] */
-const FIELDS=[["tipo","Tipo","select",["livro","revista","biblia"]],["isbn","ISBN","text","","","l"],["title","Título (do livro ou da revista)","text","full"],["subtitle","Subtítulo","text","full"],
-["originalTitle","Título original (se for tradução)","text","full","","l"],["originalLang","Idioma do título original (ex.: Inglês)","text","","dl_language","l"],["authors","Autores / organizadores / editores (separe com ;)","text","full","dl_authors","l"],["translators","Tradutores (separe com ;)","text","full","dl_translators","l"],["editors","Comentaristas / articulistas (separe com ;)","text","","dl_editors"],["illustrators","Ilustradores (;)","text","","dl_illustrators","l"],["contrib","Colaboradores (prefácio, revisão técnica, capa…; separe com ;)","text","full","dl_contrib"],
+const FIELDS=[["tipo","Tipo","select",["livro","revista","biblia"]],["isbn","ISBN","text","","","l"],["title","Título (do livro ou da revista)","text","full"],
+["authors","Autores / organizadores / editores (separe com ;)","text","full","dl_authors","l"],["translators","Tradutores (separe com ;)","text","full","dl_translators","l"],["editors","Comentaristas / articulistas (separe com ;)","text","","dl_editors"],["illustrators","Ilustradores (;)","text","","dl_illustrators","l"],["contrib","Colaboradores (prefácio, revisão técnica, capa…; separe com ;)","text","full","dl_contrib"],
 ["number","Número / edição","text","","","r"],["volume","Volume","text","","","r"],["month","Mês / período (ex.: Janeiro, Jan–Mar)","text","","","r"],["periodicity","Periodicidade","select",PER,"","r"],["city","Local de publicação","text","","dl_city"],["theme","Tema / matéria de capa","text","full","","r"],
 ["categories","Categorias (separe com ;)","text","full","dl_categories"],["ctags","Etiquetas (valem para todos; separe com vírgula)","text","full","dl_ctags"],["publisher","Editora","text","","dl_publisher"],["language","Idioma","text","","dl_language"],["pages","Páginas","number"],["edition","Edição","text","","","l"],["pubDate","Data de publicação","text"],
 ["format","Formato","select",["","Capa comum","Capa dura","Brochura","Bolso","E-book","Audiolivro","Impressa","Digital (PDF)"]],["collection","Coleção (ex.: Comentário Bíblico Expositivo)","text","full","collections","l"],["series","Volume / nº na coleção","text","","","l"],
 ["readState","Status de leitura (vazio = automático pelas datas e páginas)","select",["","Não lido","Lendo","Lido","Pausado","Desisti"],"","lrp"],["borrowFrom","Emprestado a mim por (nome de quem emprestou)","text","","people","lrp"],["borrowDate","Peguei emprestado em","date","","","lrp"],["borrowDue","Devolver até","date","","","lrp"],["borrowBack","Devolvido em","date","","","lrp"],["shelf","Prateleira","text","","shelves","lrp"],["tags","Minhas etiquetas (só no meu acervo; separe com vírgula)","text","","tagl","lrp"],
 ["rating","Classificação (0 a 5)","select",["0","1","2","3","4","5"],"","lrp"],["pagesRead","Páginas lidas","number","","","lrp"],["start","Começou a ler em","date","","","lrp"],["end","Terminou de ler em","date","","","lrp"],
 ["copies","Exemplares neste registro (cópias que você tem ou teve)","number","","","lrp"],["added","Adicionado em","date","","","lrp"],
-["description","Descrição","textarea","full"],["review","Avaliação / resenha","textarea","full","","lrp"],["rereads","Releituras (uma por linha: início – fim)","textarea","full","","lrp"],
-["buyUrl","Link da loja (Amazon, Mercado Livre, Shopee…)","url","full","","l"],
-["coverUrl","URL da capa (endereço da imagem na internet)","url","full"]];
-const fld=([k,l,t,o,dl,w],b)=>{const v=(k==="tags"||k==="ctags")?(b[k]||[]).join(", "):k==="coverUrl"?(b.cover&&!b.cover.startsWith("data:")?b.cover:""):k==="tipo"?(b.tipo||"livro"):b[k]??"";
+["description","Descrição","textarea","full"],["review","Avaliação / resenha","textarea","full","","lrp"],["buyUrl","Link da loja (Amazon, Mercado Livre, Shopee…)","url","full","","l"],
+["coverUrl","URL da capa principal (endereço da imagem na internet)","url","full"],["covers","Outras capas (links de imagem, um por linha)","textarea","full"]];
+const fld=([k,l,t,o,dl,w],b)=>{const v=(k==="tags"||k==="ctags")?(b[k]||[]).join(", "):k==="covers"?(b.covers||[]).join("\n"):k==="coverUrl"?(b.cover&&!b.cover.startsWith("data:")?b.cover:""):k==="tipo"?(b.tipo||"livro"):b[k]??"";
   const inp=t==="select"?`<select name="${k}">${o.map(x=>`<option value="${x}" ${String(v).toLowerCase()===x.toLowerCase()?"selected":""}>${x==="biblia"?"Bíblia":x.charAt(0).toUpperCase()+x.slice(1)}</option>`).join("")}</select>`
    :t==="textarea"?`<textarea name="${k}" rows="3">${esc(v)}</textarea>`
    :`<input name="${k}" type="${t}" ${t==="number"?'step="any" min="0"':""} value="${esc(v)}" ${dl?`list="${dl}"`:""} ${k==="title"?"required":""}>`;
   return `<label data-w="${w||"lr"}"${o==="full"?' class="full"':""}>${l}${inp}</label>`};
 /* registros repetíveis: compras e empréstimos */
 const CT=["Seção / capítulo","Artigo","Mapa","Tabela / quadro","Gráfico / ilustração","Introdução","Apêndice","Índice","Concordância","Outro"];
-const LOGS={contents:["Sumário e materiais (capítulos, artigos, mapas…)",[["type","Tipo","select",CT],["title","Título","text"],["page","Página","text"]]],sales:["Vendido ou doado",[["kind","Tipo","select",["Vendido","Doado"]],["to","Nome (para quem)","text"],["price","Preço (R$)","number"],["date","Data","date"]]],purchases:["Comprado ou presente",[["kind","Tipo","select",["Comprei","Presenteado"]],["store","Nome (loja ou quem presenteou)","text"],["price","Preço (R$)","number"],["date","Data","date"],["state","Estado","select",["Novo","Seminovo","Usado"]]]],
+const LOGS={readings:["Outras leituras (releituras)",[["start","Início","date"],["end","Fim","date"],["note","Nota","text"]]],contents:["Sumário e materiais (capítulos, artigos, mapas…)",[["type","Tipo","select",CT],["title","Título","text"],["page","Página","text"]]],sales:["Vendido ou doado",[["kind","Tipo","select",["Vendido","Doado"]],["to","Nome (para quem)","text"],["price","Preço (R$)","number"],["date","Data","date"]]],purchases:["Comprado ou presente",[["kind","Tipo","select",["Comprei","Presenteado"]],["store","Nome (loja ou quem presenteou)","text"],["price","Preço (R$)","number"],["date","Data","date"],["state","Estado","select",["Novo","Seminovo","Usado"]]]],
   loans:["Empréstimos",[["date","Data","date"],["who","Pessoa","text"],["dir","Movimento","select",["Emprestei","Peguei emprestado"]],["back","Devolvido em","date"]]]};
 const logRow=(k,r={})=>`<div class="lr">${LOGS[k][1].map(([f,l,t,o])=>t==="select"?`<select data-f="${f}" aria-label="${l}">${o.map(x=>`<option ${r[f]===x?"selected":""}>${x}</option>`).join("")}</select>`
   :`<input data-f="${f}" type="${t}" placeholder="${l}" title="${l}" aria-label="${l}" value="${esc(r[f]??"")}" ${f==="store"?'list="stores"':f==="who"||f==="to"?'list="people"':""} ${t==="number"?'step="any" min="0"':""}>`).join("")}<button type="button" data-rmrow aria-label="Remover registro">×</button></div>`;
-const logSec=(k,b)=>`<fieldset class="lg" data-k="${k}"><legend>${LOGS[k][0]}</legend><div class="rows">${(b[k]||[]).map(r=>logRow(k,r)).join("")}</div><button type="button" data-addrow="${k}">Adicionar ${k==="contents"?"item":"registro"}</button></fieldset>`;
+const logSec=(k,b)=>`<fieldset class="lg" data-k="${k}"><legend>${LOGS[k][0]}</legend><div class="rows">${(b[k]||[]).map(r=>logRow(k,r)).join("")}</div><button type="button" data-addrow="${k}">Adicionar ${k==="contents"?"item":k==="readings"?"leitura":"registro"}</button></fieldset>`;
 const thumb=f=>new Promise(ok=>{const i=new Image();i.onload=()=>{const s=Math.min(1,400/i.height),c=document.createElement("canvas");c.width=i.width*s;c.height=i.height*s;
   c.getContext("2d").drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.8));URL.revokeObjectURL(i.src)};i.src=URL.createObjectURL(f)});
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),Math.max(3000,String(t).length*60))}
@@ -214,7 +213,7 @@ function edit(id,store="books",base,ret){
    <label class="ck" data-w="lr"><input type="checkbox" name="rmCover">Remover capa</label>
    <label class="ck" data-w="lrp"><input type="checkbox" name="signed" ${b.signed?"checked":""}>Autografado</label>
    <label class="ck" data-w="lrp"><input type="checkbox" name="wish" ${b.wish?"checked":""}>Na lista de desejo</label></div>
-  ${logSec("contents",b)}<p class="tocp"><button type="button" id="tocpaste">Colar sumário de um texto…</button></p>${isB?logSec("purchases",{...b,purchases:(b.purchases||[]).map(x=>({...x,kind:x.kind||(x.gift?"Presenteado":"Comprei"),store:x.store||x.gift||""}))})+logSec("sales",{...b,sales:((b.sales&&b.sales.length)?b.sales:(b.sold?[{to:String(b.sold)}]:[])).map(x=>({...x,kind:x.kind||"Vendido"}))})+logSec("loans",b):""}
+  ${isB?logSec("readings",{...b,readings:(b.readings&&b.readings.length)?b.readings:String(b.rereads||"").split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>({note:l}))}):""}${logSec("contents",b)}<p class="tocp"><button type="button" id="tocpaste">Colar sumário de um texto…</button></p>${isB?logSec("purchases",{...b,purchases:(b.purchases||[]).map(x=>({...x,kind:x.kind||(x.gift?"Presenteado":"Comprei"),store:x.store||x.gift||""}))})+logSec("sales",{...b,sales:((b.sales&&b.sales.length)?b.sales:(b.sold?[{to:String(b.sold)}]:[])).map(x=>({...x,kind:x.kind||"Vendido"}))})+logSec("loans",b):""}
   <fieldset class="refs"><legend>Bibliografia (obras citadas)</legend><div id="rl"></div>
    <div class="rs"><input id="rq" placeholder="Buscar no acervo ou no catálogo para citar" aria-label="Buscar obra para citar"><div id="rr"></div></div>
    <div class="rs2"><input id="rf" placeholder="Ou digite uma referência livre" aria-label="Referência livre"><button type="button" id="rfa">Adicionar</button><button type="button" id="rnew">Cadastrar novo livro</button><button type="button" id="rcp">Copiar bibliografia</button></div>
@@ -253,9 +252,9 @@ async function save(f,id,old,store,refs){
   const cu=o.coverUrl;delete o.coverUrl;
   if(cu&&!/^https?:\/\//i.test(cu)){toast("A URL da capa deve começar com http:// ou https://");return false}
   o.tipo=o.tipo||"livro";
-  o.ctags=sp(o.ctags,/,/);o.contents=$$('[data-k="contents"] .lr',f).map(r=>{const x={};$$("[data-f]",r).forEach(i=>{const v=i.value.trim();if(v)x[i.dataset.f]=v});return x}).filter(x=>x.title);if(isB){o.tags=sp(o.tags,/,/);["pages","pagesRead","rating","copies"].forEach(k=>o[k]=o[k]===""?"":Number(o[k]));
+  o.ctags=sp(o.ctags,/,/);o.covers=String(o.covers||"").split(/\s+/).filter(u=>/^https?:\/\//i.test(u));o.contents=$$('[data-k="contents"] .lr',f).map(r=>{const x={};$$("[data-f]",r).forEach(i=>{const v=i.value.trim();if(v)x[i.dataset.f]=v});return x}).filter(x=>x.title);if(isB){o.tags=sp(o.tags,/,/);["pages","pagesRead","rating","copies"].forEach(k=>o[k]=o[k]===""?"":Number(o[k]));
     o.signed=!!fd.get("signed");o.wish=!!fd.get("wish");
-    ["purchases","loans","sales"].forEach(k=>o[k]=$$(`[data-k="${k}"] .lr`,f).map(r=>{const x={};$$("[data-f]",r).forEach(i=>{const v=i.value.trim();if(v)x[i.dataset.f]=i.type==="number"?Number(v):v});return x})
+    ["purchases","loans","sales","readings"].forEach(k=>o[k]=$$(`[data-k="${k}"] .lr`,f).map(r=>{const x={};$$("[data-f]",r).forEach(i=>{const v=i.value.trim();if(v)x[i.dataset.f]=i.type==="number"?Number(v):v});return x})
       .filter(x=>Object.keys(x).some(z=>z!=="dir"&&z!=="state"&&z!=="kind")))}
   else o.pages=o.pages===""?"":Number(o.pages);
   o.refs=refs;o.pubDate=normDate(o.pubDate);o.pubYear=yr(o);
@@ -264,9 +263,8 @@ async function save(f,id,old,store,refs){
   if(file&&file.size)o.cover=await uploadCover(await thumb(file));else if(cu)o.cover=cu;else if(!o.cover.startsWith("data:"))o.cover="";
   if(fd.get("rmCover"))o.cover="";
   if(o.pages&&o.pagesRead>o.pages)o.pagesRead=o.pages;
-  const m={...old,...o};delete m._dup;if(isB){delete m.boughtDate;delete m.boughtPrice;delete m.lent;delete m.sold}
+  const m={...old,...o};delete m._dup;if(isB){delete m.boughtDate;delete m.boughtPrice;delete m.lent;delete m.sold;delete m.rereads}
   if(id)m.id=id;if(!isB)m.sy=1;const po=m.priceObs;delete m.priceObs;
-  try{await ensureOriginal(m)}catch{}
   if(isB&&m.wish){try{await ensureCat(m)}catch(e){return toast("Para entrar na lista de desejo o livro precisa estar no catálogo, e não consegui cadastrá-lo lá: "+(e.message||e))}}
   const nid=await rq(st(store,"readwrite").put(m));if(isB){if(m.id==null)m.id=nid;await pushCat(m);if(m.catId!=null){if(po)await addPrice(m.catId,po);for(const p of (m.purchases||[]).filter(x=>x.kind!=="Presenteado"&&!x.gift))await addPrice(m.catId,{...p,src:"compra"})}}else{if(m.id==null)m.id=nid;await propagate([m]);if(po)await addPrice(m.id,po)}
   if(!id)await askEdition(m,isB);
@@ -385,7 +383,7 @@ function paint(s,id){
   ${r.description?`<section class="ppsec"><h3>Sobre o livro</h3><p class="ppdx${r.description.length<420?" open":""}">${E(r.description)}</p>${r.description.length<420?"":'<button type="button" class="lk" data-more>Continuar lendo</button>'}</section>`:""}
   ${rel}
   ${refsOf(r,s).length?`<section class="ppsec"><h3>Referências bibliográficas</h3>${sortRefs(refsOf(r,s)).map(x=>`<p class="ref">${refText(x,true)}${x.k&&refObj(x)?` <button type="button" class="lk" data-open="${E(x.k)}">abrir</button>`:""}</p>`).join("")}</section>`:""}
-  ${ctSec(r)}${edSec(s,r)}${origSec(s,r)}${priceSec(s,r)}${cited.length?`<section class="ppsec"><h3>Citado em</h3><p>${cited.map(([k,x])=>`<button type="button" class="lk" data-open="${k}">${E(x.title)}</button>`).join(" · ")}</p></section>`:""}</div>${B?`<div class="tp" data-tp="mine" ${popTab!=="mine"?"hidden":""}>${myPanel(r,mine)}</div>`:""}<div class="ft">${foot}</div></div>`;
+  ${covSec(r)}${ctSec(r)}${edSec(s,r)}${origSec(s,r)}${priceSec(s,r)}${cited.length?`<section class="ppsec"><h3>Citado em</h3><p>${cited.map(([k,x])=>`<button type="button" class="lk" data-open="${k}">${E(x.title)}</button>`).join(" · ")}</p></section>`:""}</div>${B?`<div class="tp" data-tp="mine" ${popTab!=="mine"?"hidden":""}>${myPanel(r,mine)}</div>`:""}<div class="ft">${foot}</div></div>`;
   if(!d.open)d.showModal();
   $(".ppw",d).focus({preventScroll:true});d.scrollTop=0}
 async function popClick(e){
@@ -407,6 +405,7 @@ async function popClick(e){
   if(a==="newed"){if(!need())return;const wid=await linkEditions([r],true),b=shared(r);["isbn","cover","pages","pubDate","edition","buyUrl"].forEach(k=>delete b[k]);b.work=wid;b.added=today();edit(null,"catalog",b);return}
   if(a==="linked"){if(need())edLinkDlg(s,r);return}
   if(a==="unlink"){if(need()&&confirm("Desvincular este item das outras edições?")){await unlinkEdition(r);paint(s,id)}return}
+  if(a==="cvset"){await setCover(s,r,+t.dataset.i);return paint(s,id)}
   if(a==="read")return readDlg(id);
   if(a==="sell")return sellDlg(r);
   if(a==="biblia"){bibSel=id;try{localStorage.setItem("bibSel",id)}catch{}d.close();view="biblia";return render()}
@@ -783,7 +782,7 @@ const pd=b=>(b.purchases||[]).map(x=>x.date).filter(Boolean).sort().pop()||b.bou
 const SK={cad:[b=>+b.id||0,-1],cad_a:[b=>+b.id||0,1],title:[b=>norm(b.title),1],title_d:[b=>norm(b.title),-1],author:[b=>norm(b.authors),1],publisher:[b=>norm(b.publisher),1],rating:[b=>b.rating||0,-1],
  year:[b=>parseInt(b.pubDate)||0,-1],year_a:[b=>parseInt(b.pubDate)||9999,1],added:[b=>String(b.added||""),-1],added_a:[b=>String(b.added||"9999"),1],pdate:[b=>pd(b),-1],pdate_a:[b=>pd(b)||"9999",1]};
 /* campos da obra (iguais para todos) x campos do meu exemplar (shelf, tags, nota, leitura, compras, empréstimos…) */
-const SH=["tipo","title","subtitle","authors","translators","editors","illustrators","publisher","city","language","pages","edition","pubDate","format","isbn","categories","collection","series","description","cover","number","volume","month","periodicity","issn","theme","buyUrl","contrib","ctags","work","pubYear","contents","originalTitle","originalLang","origId"];
+const SH=["tipo","title","subtitle","authors","translators","editors","illustrators","publisher","city","language","pages","edition","pubDate","format","isbn","categories","collection","series","description","cover","number","volume","month","periodicity","issn","theme","buyUrl","contrib","ctags","work","pubYear","contents","originalTitle","originalLang","origId","covers"];
 const shared=o=>{const x={};SH.forEach(k=>{if(o[k]!==undefined)x[k]=o[k]});return x};
 const diffSh=(c,sh)=>SH.some(k=>sh[k]!==undefined&&JSON.stringify(sh[k]??"")!==JSON.stringify(c[k]??""));
 const overlay=()=>{const cm=new Map(catalog.map(c=>[c.id,c]));books.forEach(b=>{const c=cm.get(b.catId);if(c&&c.sy&&!b.detach)SH.forEach(k=>{if(c[k]!==undefined)b[k]=c[k]})})};
@@ -911,7 +910,7 @@ $("#main").addEventListener("keydown",e=>{if(e.key==="Enter"){const c=e.target.c
 const workEds=(s,r)=>{const myc=s==="b"?r.catId:r.id;return everything().filter(e=>e.r!==r&&wk(e.r)===wk(r)&&same(e.r)!==same(r)&&!(myc!=null&&(e.s==="b"?e.r.catId:e.r.id)===myc))};
 const edSec=(s,r)=>{if(r.tipo==="revista")return"";const L=[{s,r,cur:1},...workEds(s,r)].sort(byEdition),th=x=>x.r.cover?`<img src="${esc(x.r.cover)}" referrerpolicy="no-referrer" alt="" style="width:26px;aspect-ratio:2/3;object-fit:cover;border-radius:3px">`:"";
  return `<section class="ppsec"><div class="pph"><h3>Edições e ISBNs <span class="m">(${L.length})</span></h3></div><div class="tbw" style="max-height:none"><table class="tbl dn"><thead><tr><th></th><th>Edição</th><th>Formato</th><th>ISBN</th><th>Ano</th></tr></thead><tbody>${L.map(x=>`<tr${x.cur?' style="font-weight:600"':""}><td>${th(x)}</td><td>${x.cur?esc(x.r.edition||"—")+" (este)":`<button type="button" class="lk" data-open="${x.s}:${x.r.id}">${esc(x.r.edition||"abrir")}</button>`}</td><td>${esc(x.r.format||"—")}</td><td>${esc(x.r.isbn||"—")}</td><td>${esc(yr(x.r)||"—")}</td></tr>`).join("")}</tbody></table></div>
- <p class="m">Cada ISBN é uma edição ou formato, com capa, formato e ano próprios.</p><div class="homeq"><button type="button" class="pri" data-act="isbned">Adicionar outro ISBN (edição/formato)</button><button type="button" class="lk" data-act="newed">Adicionar outra edição (formulário completo)</button><button type="button" class="lk" data-act="linked">Vincular edição existente</button>${r.work?'<button type="button" class="lk" data-act="unlink">Desvincular</button>':""}</div></section>`};
+ <p class="m">Cada ISBN é uma edição ou formato, com capa, formato e ano próprios.</p><div class="homeq"><button type="button" class="pri" data-act="isbned">Adicionar edição, tradução ou original</button><button type="button" class="lk" data-act="newed">Adicionar outra edição (formulário completo)</button><button type="button" class="lk" data-act="linked">Vincular edição existente</button>${r.work?'<button type="button" class="lk" data-act="unlink">Desvincular</button>':""}</div></section>`};
 async function addSel(wish){const l=catalog.filter(c=>sel.has(c.id));if(!l.length)return toast("Selecione itens primeiro");const arr=[];let dup=0;
  for(const c of l){if(ownedOf(c)){dup++;continue}arr.push(toBook(c,{wish}))}
  if(arr.length)await store("books").addMany(arr);sel.clear();selMode=false;await load();toast(`${arr.length} adicionado(s) ${wish?"à lista de desejo":"ao acervo"}${dup?`, ${dup} já estavam no seu acervo`:""}`)}
@@ -1159,11 +1158,12 @@ function findCat(b){const d=digits(b.isbn);if(d){const x=catalog.find(c=>digits(
   ok=cand.filter(c=>{const ca=authSet(c);return !a.size||!ca.size||[...a].some(x=>ca.has(x))}),ed=ok.filter(c=>edKey(c.edition)===edKey(b.edition));return ed[0]||(b.edition?null:ok[0])||null}
 const FILLK=["subtitle","authors","translators","editors","illustrators","publisher","city","language","pages","edition","pubDate","format","isbn","categories","collection","series","description","cover","buyUrl","theme"];
 const LBL={title:"Título",authors:"Autores",translators:"Tradutores",editors:"Organizadores",illustrators:"Ilustradores",subtitle:"Subtítulo",publisher:"Editora",pubDate:"Data de publicação",pages:"Páginas",isbn:"ISBN",shelf:"Prateleira",tags:"Etiquetas",categories:"Categorias",language:"Idioma",format:"Formato",edition:"Edição",collection:"Coleção",series:"Volume na coleção",rating:"Nota",pagesRead:"Páginas lidas",start:"Começou em",end:"Terminou em",boughtDate:"Data da compra",boughtPrice:"Preço",coverUrl:"Capa (link)",description:"Descrição",note:"Anotação",copies:"Cópias",tipo:"Tipo",number:"Número",volume:"Volume",month:"Mês",theme:"Tema",city:"Local",wish:"Desejo",buyUrl:"Link da loja"};
-const CAMPOS={...LBL,cover:"Capa",ctags:"Etiquetas",contents:"Sumário"};
+const CAMPOS={...LBL,covers:"Outras capas",cover:"Capa",ctags:"Etiquetas",contents:"Sumário"};
 function mergeBlank(ex,n){const ch=[];FILLK.forEach(k=>{const a=ex[k],v=n[k];if(v===undefined||v===null||String(v).trim()==="")return;
   if(a===undefined||a===null||String(a).trim()===""){ex[k]=v;ch.push(k)}else if(k==="pubDate"){const x=normDate(v);if(x.length>String(a).length&&x.startsWith(String(a).slice(0,4))){ex[k]=x;ch.push(k)}}});
  if(Array.isArray(n.ctags)&&n.ctags.length){const u=[...new Set([...(ex.ctags||[]),...n.ctags])];if(u.length!==(ex.ctags||[]).length){ex.ctags=u;ch.push("ctags")}}
  if(n.contents&&n.contents.length&&!(ex.contents||[]).length){ex.contents=n.contents;ch.push("contents")}
+ if(n.cover&&ex.cover&&n.cover!==ex.cover&&!(ex.covers||[]).includes(n.cover)){ex.covers=[...(ex.covers||[]),n.cover];ch.push("covers")}
  if(ch.length){ex.sy=1;if(ex.pubDate)ex.pubYear=yr(ex)}return ch}
 async function saveCatMerged(l){if(admin){await store("catalog").putMany(l);return}for(const c of l)await putStrict("catalog",c)}
 const pickKeys=(o,ks)=>Object.fromEntries(ks.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
@@ -1216,7 +1216,7 @@ $("#main").addEventListener("click",e=>{const t=e.target.closest("[data-home]");
 
 /* ---------- Leitura: status, cronômetro, sessões e notas; abas ---------- */
 let popTab="info";
-const PERS=new Set(["borrowFrom","borrowDate","borrowDue","borrowBack","shelf","tags","rating","pagesRead","start","end","copies","added","review","rereads","readState"]);
+const PERS=new Set(["borrowFrom","borrowDate","borrowDue","borrowBack","shelf","tags","rating","pagesRead","start","end","copies","added","review","readState"]);
 const hm=m=>{m=Math.round(+m||0);return m>=60?`${Math.floor(m/60)}h ${m%60}min`:`${m} min`};
 const rtGet=()=>{try{return JSON.parse(localStorage.getItem("rt"))||null}catch{return null}},rtSet=o=>{try{o?localStorage.setItem("rt",JSON.stringify(o)):localStorage.removeItem("rt")}catch{}};
 const rtMs=t=>t?(t.acc||0)+(t.t0?Date.now()-t.t0:0):0,fmtT=ms=>{const s=Math.floor(ms/1000),p=n=>String(n).padStart(2,"0");return `${p(Math.floor(s/3600))}:${p(Math.floor(s%3600/60))}:${p(s%60)}`};
@@ -1226,7 +1226,7 @@ function myPanel(r,mine){if(r.wish)return `<section class="ppsec"><p class="m">E
  const cp=copiesInfo(r),st=status(r),ss=r.sessions||[],ns=(r.notes||[]).slice().sort((a,b)=>(b.id||0)-(a.id||0)),min=ss.reduce((a,x)=>a+(+x.min||0),0);
  return `${borrowBox(r)}${isGone(r)?`<section class="ppsec"><p><b>Este livro saiu do acervo</b> (${esc((r.sales||[]).map(x=>[x.kind||"Vendido",fmtD(x.date),x.to&&"para "+x.to].filter(Boolean).join(" · ")).join(" | "))}).</p><div class="homeq"><button type="button" class="pri" data-act="restore">Voltar ao acervo</button></div></section>`:""}${cp}<section class="ppsec"><h3>Leitura</h3>${isBible(r)?`<p class="m">Capítulos da Bíblia lidos: <b>${bibCnt(r).n}</b> de ${BIBT} <button type="button" class="lk" data-act="biblia">abrir leitura da Bíblia</button></p>`:""}<p><span class="chip on">${st}</span> ${r.pages?`pág. <b>${r.pagesRead||0}</b> / ${r.pages}`:(r.pagesRead?`pág. ${r.pagesRead}`:"")}</p>${r.pages||r.pagesRead||st==="Lido"?`<div class="bar"><i style="width:${prog(r)}%"></i></div>`:""}
   <div class="homeq"><button type="button" class="pri" data-act="read">⏱ Ler agora</button><button type="button" data-act="sell">Vendi ou doei</button><button type="button" data-act="readnote">Nota da leitura</button>${st==="Lido"?'<button type="button" data-act="unread">Marcar como não lido</button>':'<button type="button" data-act="markread">Marcar como lido</button>'}</div>
-  <p class="m">${ss.length} sessão(ões) · ${hm(min)} · ${ns.length} nota(s)</p>${ns.slice(0,3).map(n=>`<p class="ref"><b>${n.page?"pág. "+esc(n.page)+": ":""}</b>${esc(n.text)}</p>`).join("")}${ns.length>3?`<button type="button" class="lk" data-act="read">Ver todas as notas e sessões</button>`:""}</section>
+  ${(r.readings||[]).length?`<p class="m">Outras leituras: ${r.readings.map(x=>([fmtD(x.start),fmtD(x.end)].filter(Boolean).join(" → ")||"sem datas")+(x.note?" ("+esc(x.note)+")":"")).join(" · ")}</p>`:""}<p class="m">${ss.length} sessão(ões) · ${hm(min)} · ${ns.length} nota(s)</p>${ns.slice(0,3).map(n=>`<p class="ref"><b>${n.page?"pág. "+esc(n.page)+": ":""}</b>${esc(n.text)}</p>`).join("")}${ns.length>3?`<button type="button" class="lk" data-act="read">Ver todas as notas e sessões</button>`:""}</section>
   ${mine?`<section class="ppsec"><h3>Meu exemplar</h3><dl class="ppdl">${mine}</dl></section>`:""}${r.review?`<section class="ppsec"><h3>Minha resenha</h3><p class="desc">${esc(r.review)}</p></section>`:""}`}
 function readDlg(id,focusNote,force){const b=books.find(x=>x.id===id);if(!b)return;if(isBible(b)&&!force){bibSel=id;try{localStorage.setItem("bibSel",id)}catch{}return bibleDlg(null,focusNote)}const d=$("#dlg");d.className="";
  d.innerHTML=`<h2>${esc(label(b))}</h2><p class="m" id="rdp"></p>
@@ -1254,13 +1254,28 @@ function readDlg(id,focusNote,force){const b=books.find(x=>x.id===id);if(!b)retu
  $("#rsl").onclick=async()=>{await markRead(b,$("#rsd").value||today());toast("Livro marcado como lido");readDlg(id)};
  $("#rna").onclick=async()=>{const text=$("#rnt").value.trim();if(!text)return toast("Escreva a nota");b.notes=[...(b.notes||[]),{id:Date.now(),date:today(),page:+$("#rnp").value||"",text}];await saveBook(b);$("#rnt").value="";hist();toast("Nota adicionada")};
  $("#rdx").onclick=()=>d.close();$("#rdv").onclick=()=>showItem("b",id);hist();if(focusNote)$("#rnt").focus()}
-function formTabs(f){const ft=f.querySelector(":scope > .ft");if(!ft)return;const info=document.createElement("div"),mine=document.createElement("div"),gf2=document.createElement("div");info.className="fp";mine.className="fp";mine.hidden=true;gf2.className="g";gf2.id="gf2";
+function formTabs(f){const ft=f.querySelector(":scope > .ft");if(!ft)return;const info=document.createElement("div"),mine=document.createElement("div");info.className="fp";mine.className="fp";mine.hidden=true;
  [...f.children].forEach(k=>{if(k.tagName==="H2"||k===ft)return;info.append(k)});
- $$("#gf label",info).forEach(l=>{const i=l.querySelector("[name]");if(i&&PERS.has(i.name))gf2.append(l)});mine.append(gf2);
- ["purchases","sales","loans"].forEach(k=>{const e=info.querySelector(`[data-k="${k}"]`);if(e)mine.append(e.closest("fieldset")||e)});
+ const lab=n=>{const i=info.querySelector(`#gf [name="${n}"]`);return i?i.closest("label"):null},
+ logs=k=>{const e=info.querySelector(`[data-k="${k}"]`);return e?(e.closest("fieldset")||e):null},
+ fs=(t,names)=>{const w=document.createElement("fieldset");w.innerHTML=`<legend>${t}</legend>`;const g=document.createElement("div");g.className="g";names.forEach(n=>{const l=lab(n);if(l)g.append(l)});w.append(g);return w};
+ const rd=fs("Leitura",["readState","pagesRead","start","end"]),rl=logs("readings");if(rl)rd.append(rl);
+ const av=fs("Avaliação e resenha",["review"]),ri=info.querySelector('#gf [name="rating"]');
+ if(ri){const lb=ri.closest("label"),w=document.createElement("div");w.className="rwid";w.innerHTML='<span class="m">Classificação (0 a 5 estrelas)</span><div class="stars5" role="radiogroup" aria-label="Classificação"></div>';const bx=w.querySelector(".stars5"),upd=()=>st.forEach((b,i)=>{b.textContent=i<(+ri.value||0)?"★":"☆"}),
+  st=[1,2,3,4,5].map(n=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-label",n+" estrela(s)");b.onclick=()=>{ri.value=String(+ri.value===n?0:n);upd()};bx.append(b);return b});
+  upd();ri.hidden=true;lb.hidden=true;w.append(lb);av.insertBefore(w,av.querySelector(".g"))}
+ const og=fs("Organização",["shelf","tags","added"]),aq=logs("purchases"),cl=lab("copies");
+ if(aq&&cl){const g=document.createElement("div");g.className="g";g.append(cl);aq.querySelector("legend").after(g)}
+ const ln=logs("loans"),bw=["borrowFrom","borrowDate","borrowDue","borrowBack"].map(lab).filter(Boolean);
+ if(ln&&bw.length){const h=document.createElement("p"),g=document.createElement("div");h.className="m";h.innerHTML="<b>Peguei emprestado</b> — livro que não é meu (ele vai para “Emprestados para mim” e sai do acervo):";g.className="g";bw.forEach(l=>g.append(l));ln.append(h,g)}
+ $$("#gf label",info).filter(l=>{const i=l.querySelector("[name]");return i&&PERS.has(i.name)}).forEach(l=>og.querySelector(".g").append(l));
+ [rd,av,og,aq,logs("sales"),ln].forEach(x=>x&&mine.append(x));
  const bar=document.createElement("div");bar.className="tabs2";bar.innerHTML='<button type="button" data-ft="info" class="on">Informações do livro</button><button type="button" data-ft="mine">Minhas informações</button>';
  bar.onclick=e=>{const t=e.target.closest("[data-ft]");if(!t)return;$$("button",bar).forEach(b=>b.classList.toggle("on",b===t));info.hidden=t.dataset.ft!=="info";mine.hidden=t.dataset.ft!=="mine"};
  f.insertBefore(bar,ft);f.insertBefore(info,ft);f.insertBefore(mine,ft)}
+const covSec=r=>{const c=r.covers||[];if(!c.length)return"";return `<section class="ppsec"><h3>Outras capas <span class="m">(${c.length})</span></h3><div class="cvrow">${c.map((u,i)=>`<button type="button" class="cvt" data-act="cvset" data-i="${i}" title="Usar como capa principal"><img src="${esc(u)}" referrerpolicy="no-referrer" loading="lazy" alt="Capa alternativa ${i+1}"></button>`).join("")}</div><p class="m">Toque em uma capa para torná-la a principal.</p></section>`};
+async function setCover(s,r,i){const u=(r.covers||[])[i];if(!u)return;const old=r.cover;r.cover=u;r.covers=[...(old?[old]:[]),...r.covers.filter((_,k)=>k!==i)];
+ try{if(s==="b"){await saveBook(r);await pushCat(r)}else{r.sy=1;await putStrict("catalog",r);await propagate([r])}toast("Capa principal alterada")}catch(e){toast("Não consegui alterar a capa: "+(e.message||e))}await load()}
 
 /* ---------- Vendidos e doados, duplicar, botões flutuantes ---------- */
 const lastSale=b=>(b.sales||[]).slice().sort((x,y)=>String(y.date||"").localeCompare(String(x.date||"")))[0]||{};
@@ -1391,12 +1406,12 @@ async function ensureOriginal(m){const t=String(m.originalTitle||"").trim();if(!
  if(!c){const n={tipo:"livro",title:t,authors:m.authors||"",language:m.originalLang||"Inglês",added:today(),sy:1};try{n.id=await store("catalog").add(n);catalog.push(n);c=n;toast(`Obra original “${t}” criada no catálogo e ligada a este livro`)}catch{return}}
  m.origId=c.id}
 const origSec=(s,r)=>{const cid=s==="b"?r.catId:r.id,orig=r.origId!=null?catalog.find(c=>c.id===r.origId):null,tr=cid==null?[]:catalog.filter(c=>c.origId===cid&&c.id!==cid);if(!r.originalTitle&&!orig&&!tr.length)return"";
- return `<section class="ppsec"><h3>Título original e versões</h3>${r.originalTitle?`<p>Título original: <b>${esc(r.originalTitle)}</b>${r.originalLang?` (${esc(r.originalLang)})`:""}${orig?` — <button type="button" class="lk" data-open="c:${orig.id}">ver no catálogo</button>`:""}</p>`:""}${tr.length?`<p class="m">Versões e traduções deste livro:</p>${tr.map(c=>`<p class="ref"><button type="button" class="lk" data-open="c:${c.id}">${esc(label(c))}</button> <span class="m">${esc(c.language||"")}</span></p>`).join("")}`:""}</section>`};
+ return `<section class="ppsec"><h3>Obra original e traduções</h3>${orig?`<p>Esta obra é tradução de: <button type="button" class="lk" data-open="c:${orig.id}">${esc(label(orig))}</button> <span class="m">${esc(orig.language||"")}</span></p>`:(r.originalTitle?`<p>Título original: <b>${esc(r.originalTitle)}</b>${r.originalLang?` (${esc(r.originalLang)})`:""}</p>`:"")}${tr.length?`<p class="m">Traduções e versões em outros idiomas:</p>${tr.map(c=>`<p class="ref"><button type="button" class="lk" data-open="c:${c.id}">${esc(label(c))}</button> <span class="m">${esc(c.language||"")}</span></p>`).join("")}`:""}</section>`};
 /* menu lateral com todas as seções */
 const MENU=[["Biblioteca",[["inicio","Início"],["livros","Acervo"],["prateleiras","Prateleiras"],["desejos","Lista de desejo"],["emprestados","Emprestados para mim"],["saidos","Vendidos e doados"]]],["Descobrir",[["explorar","Explorar o catálogo"],["autores","Autores"],["editoras","Editoras"],["colecoes","Coleções"]]],["Minhas leituras",[["biblia","Leitura da Bíblia"],["stats","Estatísticas"],["metas","Metas de leitura"]]],["Administração",[["gerenciar","Gerenciar dados"]]]];
 const PUBV=["inicio","explorar","autores","colecoes","editoras"],PRIMV=["inicio","livros","explorar","desejos"];
 function drawerHtml(){const ok=v=>user||PUBV.includes(v);
- return `<div class="dh"><b>Acervo Bíblico</b><button type="button" id="dclose" aria-label="Fechar menu">×</button></div>${MENU.map(([t,l])=>{const it=l.filter(([v])=>ok(v));return it.length?`<h3>${t}</h3>${it.map(([v,n])=>`<button type="button" class="dm" data-v="${v}" aria-current="${v===view?"page":"false"}">${n}</button>`).join("")}`:""}).join("")}
+ return `<div class="dh"><img src="favicon.svg" alt="" width="30" height="30"><b>Acervo Bíblico</b><button type="button" id="dclose" aria-label="Fechar menu">×</button></div>${MENU.map(([t,l])=>{const it=l.filter(([v])=>ok(v));return it.length?`<h3>${t}</h3>${it.map(([v,n])=>`<button type="button" class="dm" data-v="${v}" aria-current="${v===view?"page":"false"}">${n}</button>`).join("")}`:""}).join("")}
  <h3>Ações</h3>${user?`<button type="button" class="dm" data-dact="new">Novo livro</button><button type="button" class="dm" data-dact="quick">Adicionar vários</button><button type="button" class="dm" data-dact="import">Importar planilha</button><button type="button" class="dm" data-dact="bk">Backup e dados</button><button type="button" class="dm" data-dact="out">Sair</button>`:`<button type="button" class="dm" data-dact="in">Entrar ou criar conta</button>`}`}
 function menuOpen(o){const dr=$("#drawer");if(o){dr.innerHTML=drawerHtml();dr.hidden=false;$("#scrim").hidden=false;document.body.style.overflow="hidden";$("#menub").setAttribute("aria-expanded","true");const c=dr.querySelector('[aria-current="page"]')||dr.querySelector(".dm");c&&c.focus()}
  else{dr.hidden=true;$("#scrim").hidden=true;document.body.style.overflow="";$("#menub").setAttribute("aria-expanded","false")}}
@@ -1443,9 +1458,9 @@ if(UI.gb&&gKeys[UI.gb])GB=UI.gb;$("#gby").value=GB;
 
 /* ---------- Outro ISBN = outra edição ou formato ---------- */
 function isbnEdDlg(s,r){const d=$("#dlg");d.className="";const FMT=((FIELDS.find(f=>f[0]==="format")||[])[3]||[]);
- d.innerHTML=`<h2>Adicionar outro ISBN</h2><p class="m">Cada ISBN é cadastrado como uma edição ou formato próprio, ligado a “${esc(label(r))}”, com capa, formato e ano próprios.</p>
- <div class="g"><label class="full">ISBN<input id="eiisbn" inputmode="numeric" placeholder="978…"></label><label>Edição<input id="eied" placeholder="2ª ed."></label><label>Formato<select id="eifm">${FMT.map(x=>`<option value="${esc(x)}">${esc(x||"—")}</option>`).join("")}</select></label><label>Data de publicação<input id="eipd" placeholder="aaaa ou dd/mm/aaaa"></label><label class="full">Capa (link da imagem)<input id="eicv" type="url" placeholder="https://…"></label></div>
- <label class="ck2"><input type="checkbox" id="eiown"> Adicionar também ao meu acervo</label>
+ d.innerHTML=`<h2>Adicionar edição, tradução ou obra original</h2><p class="m">Cadastra um novo item ligado a “${esc(label(r))}”, com ISBN, capa, formato e ano próprios.</p>
+ <div class="g"><label class="full">Relação com este livro<select id="eirel"><option value="ed">Outra edição ou formato (mesmo idioma)</option><option value="tr">Tradução ou versão em outro idioma</option><option value="or">Obra original (este livro é a tradução)</option></select></label><label>Idioma<input id="eilang" list="dl_language" placeholder="Pt-Br, Inglês…"></label><label>Título (se for diferente)<input id="eitit"></label><label class="full">ISBN<input id="eiisbn" inputmode="numeric" placeholder="978…"></label><label>Edição<input id="eied" placeholder="2ª ed."></label><label>Formato<select id="eifm">${FMT.map(x=>`<option value="${esc(x)}">${esc(x||"—")}</option>`).join("")}</select></label><label>Data de publicação<input id="eipd" placeholder="aaaa ou dd/mm/aaaa"></label><label class="full">Capa (link da imagem)<input id="eicv" type="url" placeholder="https://…"></label></div>
+ <label class="ck2"><input type="checkbox" id="eiown"> Adicionar também ao meu acervo</label>${dls()}
  <div class="ft"><button type="button" id="eilk">Buscar dados pelo ISBN</button><span class="sp"></span><button type="button" id="eix">Cancelar</button><button type="button" id="eis" class="pri">Salvar edição</button></div>`;
  if(!d.open)d.showModal();$("#eix").onclick=()=>showItem(s,r.id);
  $("#eilk").onclick=async()=>{const n=digits($("#eiisbn").value),i13=n.length===10?i10to13(n):n;if(!/^97[89]\d{10}$/.test(i13))return toast("Informe um ISBN válido");toast("Buscando…");const it=await byIsbn(i13);if(!it)return toast("ISBN não encontrado nas bases");
@@ -1453,12 +1468,13 @@ function isbnEdDlg(s,r){const d=$("#dlg");d.className="";const FMT=((FIELDS.find
  $("#eis").onclick=async()=>{const n=digits($("#eiisbn").value),i13=n.length===10?i10to13(n):n;if(n&&!/^97[89]\d{10}$/.test(i13))return toast("ISBN inválido");
   if(i13&&catalog.some(c=>digits(c.isbn)===i13))return toast("Este ISBN já está cadastrado no catálogo");
   const base=s==="b"?catalog.find(c=>c.id===r.catId):r,nr={...shared(r)};["isbn","cover","pages","pubDate","pubYear","edition","format","buyUrl","work","origId"].forEach(k=>delete nr[k]);
+  const rel=$("#eirel").value;if($("#eitit").value.trim())nr.title=$("#eitit").value.trim();if($("#eilang").value.trim())nr.language=$("#eilang").value.trim();if(rel==="tr")nr.origId=base?base.id:r.id;
   Object.assign(nr,{added:today(),sy:1,isbn:i13||"",edition:$("#eied").value.trim(),format:$("#eifm").value,pubDate:normDate($("#eipd").value),cover:$("#eicv").value.trim()});nr.pubYear=yr(nr);
   if(nr.cover&&!/^https?:\/\//i.test(nr.cover))return toast("O link da capa deve começar com http(s)");
   try{nr.id=await store("catalog").add(nr);catalog.push(nr)}catch(e){return toast("Não consegui cadastrar: "+(e.message||e))}
-  try{if(base)await linkEditions([base,nr],true);else await ensureCat(r).then(c=>linkEditions([c,nr],true))}catch{}
+  try{if(rel==="ed"){if(base)await linkEditions([base,nr],true);else await ensureCat(r).then(c=>linkEditions([c,nr],true))}else if(rel==="or"){const bb=base||await ensureCat(r);bb.origId=nr.id;await putStrict("catalog",bb);if(s==="b"){r.origId=nr.id;await saveBook(r)}}}catch{}
   if($("#eiown").checked&&!ownedOf(nr))await store("books").add(toBook(nr,{wish:false}));
-  await load();toast("Edição adicionada e ligada ao livro");showItem("c",nr.id)}}
+  await load();toast("Item adicionado e ligado ao livro");showItem("c",nr.id)}}
 
 /* ---------- Login e inicialização ---------- */
 const authBox=(msg,err)=>{$("#auth").hidden=false;$("#am").textContent=msg||"";$("#ae").textContent=err||""};
