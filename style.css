@@ -361,3 +361,38 @@ main.grupos{display:block}.ctrack.wrap{flex-wrap:wrap;overflow:visible}.mgl{disp
 .stars5{display:flex;gap:2px}.stars5 button{border:0;background:none;font-size:1.8rem;line-height:1;padding:2px 4px;color:var(--star)}.rwid{margin:0 0 10px}
 .cvrow{display:flex;gap:10px;flex-wrap:wrap}.cvt{padding:0;border:2px solid transparent;border-radius:6px;background:none}.cvt:hover,.cvt:focus-visible{border-color:var(--acc)}.cvt img{width:74px;aspect-ratio:2/3;object-fit:cover;border-radius:4px;display:block}
 .fp fieldset{margin:14px 0 0}
+
+
+
+/* ---------- adicionado com gemini em 21/12/2026 ---------- */
+.pbi-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:16px 0 22px;box-shadow:0 2px 10px rgba(24,34,59,.05)}
+.pbi-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start}
+.pbi-top h3{margin:0 0 6px;font-size:1.1rem}
+.pbi-crumb,.pbi-ctrls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pbi-kpis{display:flex;flex-wrap:wrap;gap:18px;margin:12px 0 6px;padding:8px 12px;background:var(--bg);border-radius:8px;font-size:.9rem}
+.pbi-stage{position:relative;margin-top:6px}
+.pbi-svg{width:100%;height:auto;display:block}
+.pbi-gl{stroke:var(--line);stroke-dasharray:4 4}
+.pbi-yl,.pbi-xl{font:11px system-ui;fill:var(--mute)}
+.pbi-vl{font:600 10.5px system-ui;fill:var(--ink)}
+.pbi-bar{fill:var(--acc);transition:opacity .15s}
+.pbi-bar-g{cursor:pointer}.pbi-bar-g:hover .pbi-bar{opacity:.82}
+.pbi-bar-g.is-sel .pbi-bar{fill:#183f5f}
+.pbi-cum{stroke:#d9822b;stroke-width:2;stroke-dasharray:5 4;opacity:.85}
+.pbi-tip{position:absolute;z-index:5;pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 10px;border-radius:7px;font-size:.82rem;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.22)}
+.pbi-det{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+
+/* ---------- adicionado com gemini em 21/12/2026 ||||||| plano de estudos ---------- */
+.pl-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pl-tabs .chip{cursor:pointer;padding:4px 12px;margin:0}
+.pl-tabs .chip span{opacity:.75;margin-left:4px}
+.pl-phase{margin:16px 0}
+.pl-phase h3{margin:0 0 8px;font-size:1.05rem;color:var(--acc)}
+.pl-step{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.pl-step.done{opacity:.72;background:rgba(47,125,79,.06);border-color:rgba(47,125,79,.35)}
+.pl-chk{flex:none;width:34px;height:34px;border-radius:50%;padding:0;font-weight:700;display:flex;align-items:center;justify-content:center}
+.pl-step.done .pl-chk{background:#2f7d4f;border-color:#2f7d4f;color:#fff}
+.pl-info{flex:1;min-width:0}
+.pl-note{font-size:.86rem;margin-top:3px;color:var(--ink);background:var(--bg);padding:3px 8px;border-radius:6px;display:inline-block}
+.pl-btns{display:flex;gap:4px;flex:none}
+.pl-btns button{padding:4px 8px;min-height:32px}
