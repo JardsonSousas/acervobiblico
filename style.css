@@ -397,5 +397,11 @@ main.grupos{display:block}.ctrack.wrap{flex-wrap:wrap;overflow:visible}.mgl{disp
 .pl-btns{display:flex;gap:4px;flex:none}
 .pl-btns button{padding:4px 8px;min-height:32px}
 
+.pl-cv,.pl-cv-sm{flex:none;aspect-ratio:2/3;border-radius:5px;overflow:hidden;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center}
+.pl-cv{width:48px}
+.pl-cv-sm{width:30px}
+.pl-cv img,.pl-cv-sm img{width:100%;height:100%;object-fit:cover;display:block}
+.pl-cv.nocover,.pl-cv-sm.nocover{font-size:.55rem;padding:2px;text-align:center;line-height:1.1;color:var(--mute)}
+
 
 
