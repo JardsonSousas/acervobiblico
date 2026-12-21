@@ -2187,5 +2187,4 @@ $("#main").addEventListener("click", async e => {
     }
   }
 });
-  }
-});
+
