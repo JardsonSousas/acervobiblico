@@ -1749,33 +1749,12 @@ $("#main").addEventListener("pointerleave", e => {
 }, true);
 
 /* ---------- Planos de Estudo / Sub-biblioteca (roteiros em ordem) ---------- */
-/* ---------- Planos de Estudo: capas, editar, fechar/reabrir ---------- */
-const PUI = (() => {
-  try { return Object.assign({ covers: true, showClosed: true }, JSON.parse(localStorage.getItem("plan_ui") || "{}")); }
-  catch { return { covers: true, showClosed: true }; }
-})();
-const savePUI = () => { try { localStorage.setItem("plan_ui", JSON.stringify(PUI)); } catch {} };
-
-const planPct = p => {
-  const steps = p.steps || [];
-  if (!steps.length) return { done: 0, total: 0, pct: 0 };
-  const done = steps.filter(s => !!s.done).length;
-  return { done, total: steps.length, pct: Math.round((done / steps.length) * 100) };
-};
-
-const planCoverHtml = obj => {
-  if (!PUI.covers) return "";
-  if (obj && obj.cover) {
-    return `<div class="pl-cv"><img src="${esc(obj.cover)}" referrerpolicy="no-referrer" loading="lazy" alt=""></div>`;
-  }
-  return `<div class="pl-cv nocover">${esc(obj ? label(obj) : "—")}</div>`;
-};
+const plans = () => goals.filter(g => g.kind === "plan");
+let planCurId = null;
 
 function planNewDlg(existing) {
   const d = $("#dlg");
-  const p = existing
-    ? structuredClone(existing)
-    : { kind: "plan", t: "", desc: "", tag: "", closed: false, closedAt: "", steps: [] };
+  const p = existing ? structuredClone(existing) : { kind: "plan", t: "", desc: "", tag: "", steps: [] };
   d.className = "";
   d.innerHTML = `
     <form id="pf">
@@ -1786,9 +1765,6 @@ function planNewDlg(existing) {
         </label>
         <label>Categoria / Etiqueta (opcional)
           <input name="tag" value="${esc(p.tag || "")}" placeholder="Ex.: Novo Testamento, Pregação…">
-        </label>
-        <label class="ck" style="align-self:end;padding-bottom:6px">
-          <input type="checkbox" name="closed" ${p.closed ? "checked" : ""}> Plano fechado / concluído
         </label>
         <label class="full">Descrição / objetivo
           <textarea name="desc" rows="2" placeholder="Qual o foco ou método deste estudo?">${esc(p.desc || "")}</textarea>
@@ -1815,17 +1791,7 @@ function planNewDlg(existing) {
   $("#pf").onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const closed = !!fd.get("closed");
-    const out = {
-      ...p,
-      kind: "plan",
-      t: String(fd.get("t") || "").trim(),
-      tag: String(fd.get("tag") || "").trim(),
-      desc: String(fd.get("desc") || "").trim(),
-      closed,
-      closedAt: closed ? (p.closedAt || today()) : "",
-      steps: p.steps || []
-    };
+    const out = { ...p, kind: "plan", t: String(fd.get("t") || "").trim(), tag: String(fd.get("tag") || "").trim(), desc: String(fd.get("desc") || "").trim(), steps: p.steps || [] };
     if (!out.t) return toast("Informe o nome do plano");
     const id = await rq(st("goals", "readwrite").put(out));
     planCurId = out.id || id;
@@ -1835,11 +1801,71 @@ function planNewDlg(existing) {
   };
 }
 
-function vPlanos() {
-  const all = plans();
-  const visible = PUI.showClosed ? all : all.filter(p => !p.closed);
+function planAddItemDlg(plan) {
+  const d = $("#dlg");
+  d.className = "";
+  let hits = [];
+  d.innerHTML = `
+    <h2>Adicionar livro ao plano: ${esc(plan.t)}</h2>
+    <p class="m">Busque no seu acervo ou no catálogo compartilhado para colocar na ordem de consulta.</p>
+    <div class="g">
+      <label class="full">Buscar livro ou revista
+        <input id="plq" type="search" placeholder="Título, autor ou ISBN" autofocus>
+      </label>
+      <label class="full">Etapa / Fase (ex.: 1. Panorama, 2. Comentários, 3. Aprofundamento)
+        <input id="plph" placeholder="Opcional — agrupa os livros na ordem">
+      </label>
+      <label class="full">Nota de consulta (ex.: Ler só os caps. 5–7 primeiro)
+        <input id="plnt" placeholder="Opcional">
+      </label>
+    </div>
+    <div id="plr" style="margin-top:10px;max-height:240px;overflow:auto"></div>
+    <div class="ft">
+      <span class="sp"></span>
+      <button type="button" id="plx">Fechar</button>
+    </div>`;
+  d.showModal();
+  $("#plx").onclick = () => d.close();
 
-  if (!all.length) {
+  const draw = q => {
+    q = norm(q);
+    hits = [
+      ...books.filter(b => !isGone(b)).map(x => ({ s: "b", x })),
+      ...catalog.filter(c => !ownedOf(c)).map(x => ({ s: "c", x }))
+    ].filter(({ x }) => !q || norm([x.title, x.authors, x.isbn, x.publisher].join(" ")).includes(q)).slice(0, 20);
+
+    $("#plr").innerHTML = hits.length
+      ? hits.map(({ s, x }, i) => `
+          <div class="ri" style="align-items:center">
+            <span><b>${esc(label(x))}</b> <span class="m">— ${esc(sp(x.authors).map(nice).join(", "))} (${s === "b" ? "Acervo" : "Catálogo"})</span></span>
+            <button type="button" class="pri" data-pladd="${i}">Adicionar</button>
+          </div>`).join("")
+      : '<p class="m">Nenhum item encontrado.</p>';
+  };
+  draw("");
+  $("#plq").oninput = e => draw(e.target.value);
+  $("#plr").onclick = async e => {
+    const btn = e.target.closest("[data-pladd]");
+    if (!btn) return;
+    const { s, x } = hits[+btn.dataset.pladd];
+    const phase = $("#plph").value.trim();
+    const note = $("#plnt").value.trim();
+    plan.steps = [...(plan.steps || []), {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      k: `${s}:${x.id}`,
+      phase,
+      note,
+      done: false
+    }];
+    await rq(st("goals", "readwrite").put(plan));
+    await load();
+    toast(`Adicionado: ${label(x)}`);
+  };
+}
+
+function vPlanos() {
+  const list = plans();
+  if (!list.length) {
     $("#main").innerHTML = `
       <div class="h2row"><h2 style="margin-top:0">Planos de Estudo</h2><button type="button" class="pri" data-plan="new">+ Novo plano</button></div>
       <div class="empty">
@@ -1849,11 +1875,13 @@ function vPlanos() {
     return;
   }
 
-  const curP = visible.find(p => p.id === planCurId) || visible[0] || all[0];
+  const curP = list.find(p => p.id === planCurId) || list[0];
   planCurId = curP.id;
   const steps = curP.steps || [];
-  const { done: doneCount, total: totalCount, pct } = planPct(curP);
+  const doneCount = steps.filter(s => s.done).length;
+  const pct = steps.length ? Math.round((doneCount / steps.length) * 100) : 0;
 
+  // Agrupa por fase mantendo a ordem em que aparecem
   const phases = new Map();
   steps.forEach((stItem, idx) => {
     const ph = stItem.phase || "Ordem de consulta";
@@ -1871,9 +1899,8 @@ function vPlanos() {
             const subTxt = obj ? sp(obj.authors).map(nice).join(", ") : "";
             const isOwned = stItem.k && stItem.k.startsWith("b:");
             return `
-              <div class="pl-step${stItem.done ? " done" : ""}${PUI.covers ? " has-cv" : ""}">
+              <div class="pl-step${stItem.done ? " done" : ""}">
                 <button type="button" class="pl-chk" data-plact="toggle:${idx}" aria-label="Marcar como consultado">${stItem.done ? "✓" : (idx + 1)}</button>
-                ${planCoverHtml(obj)}
                 <div class="pl-info">
                   <div>
                     ${obj ? `<button type="button" class="lk" data-open-ref="${esc(stItem.k)}"><b>${esc(title)}</b></button>` : `<b>${esc(title)}</b>`}
@@ -1895,123 +1922,36 @@ function vPlanos() {
   $("#main").innerHTML = `
     <div class="h2row">
       <h2 style="margin-top:0">Planos de Estudo (Sub-biblioteca)</h2>
-      <div class="homeq" style="margin:0">
-        <button type="button" data-ptog="covers">${PUI.covers ? "Ocultar capas" : "Exibir capas"}</button>
-        <button type="button" data-ptog="closed">${PUI.showClosed ? "Ocultar fechados" : "Mostrar fechados"}</button>
-        <button type="button" class="pri" data-plan="new">+ Novo plano</button>
-      </div>
+      <button type="button" class="pri" data-plan="new">+ Novo plano</button>
     </div>
     <div class="pl-tabs">
-      ${visible.map(p => `<button type="button" class="chip ${p.id === curP.id ? "on" : ""}" data-plsel="${p.id}">${p.closed ? "🔒 " : ""}${esc(p.t)} <span>${(p.steps || []).length}</span></button>`).join("")}
+      ${list.map(p => `<button type="button" class="chip ${p.id === curP.id ? "on" : ""}" data-plsel="${p.id}">${esc(p.t)} <span>${(p.steps || []).length}</span></button>`).join("")}
     </div>
-    <section class="hero${curP.closed ? " is-closed" : ""}" style="margin-top:12px">
+    <section class="hero" style="margin-top:12px">
       <div class="pph">
         <div>
-          <h3 style="margin:0">${esc(curP.t)} ${curP.tag ? `<span class="chip">${esc(curP.tag)}</span>` : ""} ${curP.closed ? `<span class="chip">Fechado${curP.closedAt ? " · " + fmtD(curP.closedAt) : ""}</span>` : `<span class="chip on">Aberto</span>`}</h3>
+          <h3 style="margin:0">${esc(curP.t)} ${curP.tag ? `<span class="chip">${esc(curP.tag)}</span>` : ""}</h3>
           ${curP.desc ? `<p class="m" style="margin:4px 0 0">${esc(curP.desc)}</p>` : ""}
         </div>
         <div class="homeq" style="margin:0">
           <button type="button" class="pri" data-plan="add">+ Adicionar livro</button>
-          <button type="button" data-plan="edit">Editar</button>
-          <button type="button" data-plan="toggleClose">${curP.closed ? "Reabrir plano" : "Fechar plano"}</button>
+          <button type="button" data-plan="edit">Editar pasta</button>
         </div>
       </div>
       <div class="bar" style="margin-top:12px"><i style="width:${pct}%"></i></div>
-      <p class="m" style="margin:0">${doneCount} de ${totalCount} consultado(s) (${pct}%)</p>
+      <p class="m" style="margin:0">${doneCount} de ${steps.length} consultado(s) (${pct}%)</p>
     </section>
     ${stepsHtml}`;
 }
 
-function vMetas() {
-  const y = new Date().getFullYear();
-  const readBooks = own().filter(b => status(b) === "Lido");
-  const goalList = goals.filter(g => g.kind !== "plan");
-  const planList = plans();
-
-  const readDropdownHtml = `
-    <details class="gcard" style="margin-bottom:14px">
-      <summary style="cursor:pointer;font-weight:600">Livros lidos no acervo (${readBooks.length})</summary>
-      <div style="margin-top:10px">
-        ${readBooks.length
-          ? readBooks
-              .slice()
-              .sort((a, b) => String(b.end || "").localeCompare(String(a.end || "")) || norm(a.title).localeCompare(norm(b.title), "pt-BR"))
-              .map(b => `<div class="ri"><span><button type="button" class="lk" data-open-ref="b:${b.id}"><b>${esc(label(b))}</b></button>${b.authors ? ` <span class="m">— ${esc(sp(b.authors).map(nice).join(", "))}</span>` : ""}</span><span class="m">${b.end ? fmtD(b.end) : "Sem data"}</span></div>`)
-              .join("")
-          : '<p class="m" style="margin:0">Nenhum livro marcado como lido ainda.</p>'}
-      </div>
-    </details>`;
-
-  const goalsHtml = `
-    <h3 class="hh">Metas de leitura (ano ou período)</h3>
-    <form id="gf" class="gf">
-      <input name="t" placeholder="Nome da meta (ex.: Leituras de ${y})" required>
-      <input name="n" type="number" min="1" placeholder="Nº de livros" required>
-      <input name="y" type="number" value="${y}" required>
-      <button class="pri">Adicionar meta</button>
-    </form>` +
-    (goalList.length
-      ? goalList.map(g => {
-          const d = readBooks.filter(b => b.end && b.end.startsWith(g.y)).length;
-          const pct = Math.min(100, Math.round((d / g.n) * 100));
-          return `<div class="goal">
-            <b>${esc(g.t)}</b> <span class="m">${d} de ${g.n} livros em ${g.y} (${pct}%)</span>
-            <div class="bar"><i style="width:${pct}%"></i></div>
-            <button class="dg" data-dg="${g.id}">Excluir</button>
-          </div>`;
-        }).join("")
-      : '<div class="empty">Nenhuma meta de ano/período ainda. A meta conta os livros com data de término no ano escolhido.</div>');
-
-  const plansHtml = `
-    <h3 class="hh" style="margin-top:24px">Planos de estudo (percentual de livros consultados)</h3>
-    <p class="m" style="margin:0 0 10px">Aqui o progresso considera apenas se o livro foi consultado no plano, não se foi lido por completo.</p>` +
-    (planList.length
-      ? planList.map(p => {
-          const { done, total, pct } = planPct(p);
-          const consultedNames = (p.steps || [])
-            .filter(s => s.done)
-            .map(s => {
-              const obj = refObj(s);
-              return obj ? label(obj) : "(item removido)";
-            });
-          return `<div class="goal">
-            <div class="pph">
-              <b>${p.closed ? "🔒 " : ""}${esc(p.t)} <span class="chip">${p.closed ? "Fechado" : "Aberto"}</span></b>
-              <button type="button" class="lk" data-go-plan="${p.id}">Abrir plano</button>
-            </div>
-            <span class="m">${done} de ${total} consultado(s) (${pct}%)</span>
-            <div class="bar"><i style="width:${pct}%"></i></div>
-            <details style="margin-top:6px">
-              <summary class="lk" style="padding:0">Livros consultados (${consultedNames.length})</summary>
-              <div class="m" style="margin-top:6px">${consultedNames.length ? consultedNames.map(esc).join(" · ") : "Nenhum livro marcado como consultado ainda."}</div>
-            </details>
-          </div>`;
-        }).join("")
-      : '<div class="empty">Nenhum plano de estudo criado ainda.</div>');
-
-  $("#main").innerHTML = readDropdownHtml + goalsHtml + plansHtml;
-}
-
-/* Eventos unificados de Planos e Metas */
+/* Eventos dos Planos de Estudo */
 $("#main").addEventListener("click", async e => {
-  const goPlan = e.target.closest("[data-go-plan]");
-  if (goPlan) { planCurId = +goPlan.dataset.goPlan; view = "planos"; return render(); }
-
-  const opRef = e.target.closest("[data-open-ref]");
-  if (opRef) return openRef(opRef.dataset.openRef);
-
   if (view !== "planos") return;
-
-  const ptog = e.target.closest("[data-ptog]");
-  if (ptog) {
-    if (ptog.dataset.ptog === "covers") PUI.covers = !PUI.covers;
-    if (ptog.dataset.ptog === "closed") PUI.showClosed = !PUI.showClosed;
-    savePUI();
-    return vPlanos();
-  }
-
   const sel = e.target.closest("[data-plsel]");
   if (sel) { planCurId = +sel.dataset.plsel; return vPlanos(); }
+
+  const op = e.target.closest("[data-open-ref]");
+  if (op) return openRef(op.dataset.openRef);
 
   const pb = e.target.closest("[data-plan]");
   if (pb) {
@@ -2020,13 +1960,6 @@ $("#main").addEventListener("click", async e => {
     if (a === "new") return planNewDlg();
     if (a === "edit" && curP) return planNewDlg(curP);
     if (a === "add" && curP) return planAddItemDlg(curP);
-    if (a === "toggleClose" && curP) {
-      curP.closed = !curP.closed;
-      curP.closedAt = curP.closed ? today() : "";
-      await rq(st("goals", "readwrite").put(curP));
-      await load();
-      return toast(curP.closed ? "Plano fechado" : "Plano reaberto");
-    }
   }
 
   const act = e.target.closest("[data-plact]");
