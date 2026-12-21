@@ -1498,3 +1498,469 @@ async function start(){
   const {data}=await sb.auth.getSession();
   data.session?enter(data.session.user):(view="inicio",load().then(()=>pend&&need()))}
 start();
+/* ---------- adicionado com gemini em 21/12/2026---------- */
+/* ---------- Estatísticas: gráfico interativo estilo Power BI (Ano / Mês / Dia) ---------- */
+const PBI = { gran: "month", metric: "value", year: "", month: "", day: "" };
+
+function collectPurchases(items) {
+  const rows = [];
+  items.forEach(b => {
+    const ps = (b.purchases && b.purchases.length)
+      ? b.purchases
+      : ((b.boughtDate || b.boughtPrice) ? [{ date: b.boughtDate || "", price: b.boughtPrice || 0, kind: "Comprei" }] : []);
+    ps.forEach(p => {
+      const isGift = p.kind === "Presenteado" || !!p.gift;
+      const rawDate = String(p.date || "").trim();
+      const m = rawDate.match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/);
+      rows.push({
+        book: b,
+        price: isGift ? 0 : (Number(p.price) || 0),
+        isGift,
+        store: p.store || "",
+        year: m ? m[1] : "",
+        month: (m && m[2]) ? `${m[1]}-${m[2]}` : "",
+        day: (m && m[1] && m[2] && m[3]) ? `${m[1]}-${m[2]}-${m[3]}` : ""
+      });
+    });
+  });
+  return rows;
+}
+
+const pbiMonthLabel = ym => {
+  if (!ym || ym === "s/ data") return "Sem data";
+  const [y, m] = ym.split("-");
+  const names = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+  return `${names[(+m || 1) - 1] || m}/${y}`;
+};
+
+function pbiSeries(rows) {
+  const byYear = y => rows.filter(r => (r.year || "s/ data") === y);
+  const byMonth = ym => rows.filter(r => r.month === ym);
+  const byDay = d => rows.filter(r => r.day === d);
+
+  const agg = (keys, fnFilter, labelFn) => keys.map(k => {
+    const list = fnFilter(k);
+    const val = list.reduce((s, r) => s + r.price, 0);
+    const cnt = list.length;
+    return { key: k, label: labelFn(k), value: val, count: cnt, metricVal: PBI.metric === "count" ? cnt : val };
+  });
+
+  if (PBI.gran === "day" && PBI.month) {
+    const sub = rows.filter(r => r.month === PBI.month && r.day);
+    const days = [...new Set(sub.map(r => r.day))].sort();
+    return { level: "day", title: `Compras por dia — ${pbiMonthLabel(PBI.month)}`, items: agg(days, byDay, d => fmtD(d).slice(0, 5)) };
+  }
+  if (PBI.gran === "month" && PBI.year) {
+    const sub = rows.filter(r => r.year === PBI.year && r.month);
+    const months = [...new Set(sub.map(r => r.month))].sort();
+    return { level: "month", title: `Compras por mês — ${PBI.year}`, items: agg(months, byMonth, pbiMonthLabel) };
+  }
+  if (PBI.gran === "month") {
+    const months = [...new Set(rows.map(r => r.month).filter(Boolean))].sort();
+    return { level: "month", title: "Compras mensais (todos os anos)", items: agg(months, byMonth, pbiMonthLabel) };
+  }
+  const years = [...new Set(rows.map(r => r.year || "s/ data"))].sort();
+  return { level: "year", title: "Compras por ano", items: agg(years, byYear, y => y === "s/ data" ? "Sem data" : y) };
+}
+
+function pbiChartHtml(rows) {
+  const s = pbiSeries(rows);
+  const items = s.items;
+  const totalVal = rows.reduce((a, r) => a + r.price, 0);
+  const totalCnt = rows.length;
+  const fmtM = v => PBI.metric === "count" ? `${v} compra(s)` : money(v);
+
+  const crumb = [
+    `<button type="button" class="chip ${!PBI.year && PBI.gran === "year" ? "on" : ""}" data-pbi="reset">Visão geral</button>`,
+    PBI.year ? `<button type="button" class="chip ${PBI.gran === "month" && !PBI.month ? "on" : ""}" data-pbi="year:${esc(PBI.year)}">${esc(PBI.year)}</button>` : "",
+    PBI.month ? `<button type="button" class="chip ${PBI.gran === "day" ? "on" : ""}" data-pbi="month:${esc(PBI.month)}">${esc(pbiMonthLabel(PBI.month))}</button>` : ""
+  ].filter(Boolean).join("");
+
+  const granBar = `
+    <div class="seg" style="margin:0">
+      ${[["year","Ano"],["month","Mês"],["day","Dia"]].map(([v,l]) =>
+        `<button type="button" class="${PBI.gran===v?"on":""}" data-pbig="${v}">${l}</button>`
+      ).join("")}
+    </div>
+    <div class="seg" style="margin:0">
+      <button type="button" class="${PBI.metric==="value"?"on":""}" data-pbim="value">R$ Valor</button>
+      <button type="button" class="${PBI.metric==="count"?"on":""}" data-pbim="count">Qtd. compras</button>
+    </div>`;
+
+  if (!items.length) {
+    return `<section class="pbi-card"><div class="pbi-top"><div><h3>${esc(s.title)}</h3><div class="pbi-crumb">${crumb}</div></div><div class="pbi-ctrls">${granBar}</div></div><p class="m">Nenhuma compra com data registrada para este recorte.</p></section>`;
+  }
+
+  const W = 760, H = 260, L = 64, R = 18, T = 22, B = 42, pw = W - L - R, ph = H - T - B;
+  const maxV = Math.max(1, ...items.map(x => x.metricVal));
+  const step = pw / items.length;
+  const bw = Math.max(10, Math.min(54, step * 0.64));
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  let cum = 0;
+  const linePts = items.map((x, i) => {
+    cum += x.metricVal;
+    const cx = L + i * step + step / 2;
+    const cy = T + ph * (1 - Math.min(1, cum / Math.max(1, items.reduce((a, z) => a + z.metricVal, 0))));
+    return `${cx.toFixed(1)},${cy.toFixed(1)}`;
+  }).join(" ");
+
+  const barsSvg = items.map((x, i) => {
+    const h = Math.round((x.metricVal / maxV) * ph);
+    const cx = L + i * step + step / 2;
+    const bx = cx - bw / 2;
+    const by = T + ph - h;
+    const active = (s.level === "year" && PBI.year === x.key) || (s.level === "month" && PBI.month === x.key) || (s.level === "day" && PBI.day === x.key);
+    const tip = `${x.label} — ${money(x.value)} (${x.count} compra(s))`;
+    return `<g class="pbi-bar-g${active ? " is-sel" : ""}" data-pbik="${s.level}:${esc(x.key)}" data-tip="${esc(tip)}" tabindex="0" role="button">
+      <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2, h)}" rx="4" class="pbi-bar"/>
+      <text x="${cx.toFixed(1)}" y="${Math.max(T + 10, by - 5).toFixed(1)}" text-anchor="middle" class="pbi-vl">${PBI.metric === "count" ? x.count : (x.value >= 1000 ? (x.value/1000).toFixed(1)+"k" : x.value.toFixed(0))}</text>
+      <text x="${cx.toFixed(1)}" y="${H - 12}" text-anchor="middle" class="pbi-xl">${esc(x.label)}</text>
+    </g>`;
+  }).join("");
+
+  const gridSvg = ticks.map(t => {
+    const y = T + ph * (1 - t);
+    const v = maxV * t;
+    return `<line x1="${L}" x2="${W - R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" class="pbi-gl"/>
+            <text x="${L - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="pbi-yl">${PBI.metric === "count" ? Math.round(v) : money(v)}</text>`;
+  }).join("");
+
+  const detailRows = (s.level === "day" && PBI.day)
+    ? rows.filter(r => r.day === PBI.day)
+    : (s.level === "month" && PBI.month)
+      ? rows.filter(r => r.month === PBI.month)
+      : (s.level === "year" && PBI.year)
+        ? rows.filter(r => (r.year || "s/ data") === PBI.year)
+        : [];
+
+  const detailHtml = detailRows.length
+    ? `<div class="pbi-det"><b>Compras no recorte (${detailRows.length})</b>${detailRows.map(r =>
+        `<div class="ri"><span><button type="button" class="lk" data-open="b:${r.book.id}">${esc(label(r.book))}</button>${r.store ? ` · ${esc(r.store)}` : ""}${r.isGift ? ` <span class="chip">Presente</span>` : ""}</span><b>${r.isGift ? "—" : money(r.price)}</b></div>`
+      ).join("")}</div>`
+    : `<p class="m" style="margin:8px 0 0">Clique em uma barra para fazer drill-down (Ano → Mês → Dia) e listar os livros comprados.</p>`;
+
+  return `<section class="pbi-card">
+    <div class="pbi-top">
+      <div>
+        <h3>${esc(s.title)}</h3>
+        <div class="pbi-crumb">${crumb}</div>
+      </div>
+      <div class="pbi-ctrls">${granBar}</div>
+    </div>
+    <div class="pbi-kpis">
+      <span>Total filtrado: <b>${money(totalVal)}</b></span>
+      <span>Compras: <b>${totalCnt}</b></span>
+      <span>Média/compra: <b>${money(totalCnt ? totalVal / totalCnt : 0)}</b></span>
+    </div>
+    <div class="pbi-stage">
+      <svg viewBox="0 0 ${W} ${H}" class="pbi-svg" role="img" aria-label="${esc(s.title)}">
+        ${gridSvg}
+        <polyline fill="none" class="pbi-cum" points="${linePts}"/>
+        ${barsSvg}
+      </svg>
+      <div id="pbi-tip" class="pbi-tip" hidden></div>
+    </div>
+    ${detailHtml}
+  </section>`;
+}
+
+function vStats() {
+  const o = own(), rd = o.filter(b => status(b) === "Lido"), ln = o.filter(b => status(b) === "Lendo"), rated = o.filter(b => b.rating > 0);
+  const sum = (a, f) => a.reduce((s, b) => s + (Number(f(b)) || 0), 0), top = m => [...m].sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const k = [
+    ["Livros", o.filter(b => b.tipo !== "revista").length],
+    ["Revistas", o.filter(b => b.tipo === "revista").length],
+    ["Lidos", rd.length], ["Lendo", ln.length], ["Não lidos", o.length - rd.length - ln.length],
+    ["Lista de desejo", books.filter(b => b.wish).length], ["No catálogo", catalog.length],
+    ["Páginas na estante", sum(o, b => b.pages)], ["Páginas lidas", sum(rd, b => b.pages) + sum(ln, b => b.pagesRead)],
+    ["Investido", money(sum(o, spent))], ["Nota média", rated.length ? (sum(rated, b => b.rating) / rated.length).toFixed(2) : "–"]
+  ];
+  const gy = new Map();
+  o.forEach(b => (b.purchases || []).forEach(p => {
+    const y = (p.date || "").slice(0, 4) || "s/ data";
+    gy.set(y, (gy.get(y) || 0) + (Number(p.price) || 0));
+  }));
+  const pRows = collectPurchases(o);
+
+  $("#main").innerHTML = `
+    <div class="kpis">${k.map(([a, v]) => `<div class="kpi"><b>${v}</b><span>${a}</span></div>`).join("")}</div>
+    ${pbiChartHtml(pRows)}
+    <h2>Por prateleira</h2>${bars(top(shelves()))}
+    <h2>Por etiqueta</h2>${bars(top(tagsMap()))}
+    <h2>Lidos por ano</h2>${bars([...tally(rd.filter(b => b.end).map(b => b.end.slice(0, 4))), ...(rd.some(b => !b.end) ? [["Sem data", rd.filter(b => !b.end).length]] : [])])}
+    <h2>Investimento por ano de compra</h2>${bars([...gy].sort(), money)}`;
+}
+
+$("#main").addEventListener("click", e => {
+  if (view !== "stats") return;
+  const g = e.target.closest("[data-pbig]");
+  if (g) { PBI.gran = g.dataset.pbig; PBI.day = ""; return vStats(); }
+  const m = e.target.closest("[data-pbim]");
+  if (m) { PBI.metric = m.dataset.pbim; return vStats(); }
+  const r = e.target.closest("[data-pbi]");
+  if (r) {
+    const v = r.dataset.pbi;
+    if (v === "reset") { PBI.year = ""; PBI.month = ""; PBI.day = ""; PBI.gran = "month"; }
+    else if (v.startsWith("year:")) { PBI.year = v.slice(5); PBI.month = ""; PBI.day = ""; PBI.gran = "month"; }
+    else if (v.startsWith("month:")) { PBI.month = v.slice(6); PBI.day = ""; PBI.gran = "day"; }
+    return vStats();
+  }
+  const bar = e.target.closest("[data-pbik]");
+  if (bar) {
+    const [lvl, key] = bar.dataset.pbik.split(":");
+    if (lvl === "year") { PBI.year = key; PBI.month = ""; PBI.day = ""; PBI.gran = "month"; }
+    else if (lvl === "month") { PBI.month = key; PBI.year = key.slice(0, 4); PBI.day = ""; PBI.gran = "day"; }
+    else if (lvl === "day") { PBI.day = (PBI.day === key ? "" : key); }
+    return vStats();
+  }
+});
+
+$("#main").addEventListener("pointermove", e => {
+  if (view !== "stats") return;
+  const tip = $("#pbi-tip", $("#main"));
+  if (!tip) return;
+  const bar = e.target.closest("[data-pbik]");
+  if (!bar) { tip.hidden = true; return; }
+  const rect = $("#main").querySelector(".pbi-stage").getBoundingClientRect();
+  tip.textContent = bar.dataset.tip || "";
+  tip.hidden = false;
+  tip.style.left = Math.max(8, Math.min(rect.width - 180, e.clientX - rect.left + 12)) + "px";
+  tip.style.top = Math.max(8, e.clientY - rect.top - 36) + "px";
+});
+
+$("#main").addEventListener("pointerleave", e => {
+  if (view !== "stats") return;
+  const tip = $("#pbi-tip", $("#main"));
+  if (tip) tip.hidden = true;
+}, true);
+
+/* ---------- Planos de Estudo / Sub-biblioteca (roteiros em ordem) ---------- */
+const plans = () => goals.filter(g => g.kind === "plan");
+let planCurId = null;
+
+function planNewDlg(existing) {
+  const d = $("#dlg");
+  const p = existing ? structuredClone(existing) : { kind: "plan", t: "", desc: "", tag: "", steps: [] };
+  d.className = "";
+  d.innerHTML = `
+    <form id="pf">
+      <h2>${existing ? "Editar plano / pasta de estudo" : "Novo plano de estudo"}</h2>
+      <div class="g">
+        <label class="full">Nome da pasta / estudo (ex.: Estudo de Mateus)
+          <input name="t" required value="${esc(p.t || "")}" placeholder="Ex.: Estudo do Evangelho de Mateus">
+        </label>
+        <label>Categoria / Etiqueta (opcional)
+          <input name="tag" value="${esc(p.tag || "")}" placeholder="Ex.: Novo Testamento, Pregação…">
+        </label>
+        <label class="full">Descrição / objetivo
+          <textarea name="desc" rows="2" placeholder="Qual o foco ou método deste estudo?">${esc(p.desc || "")}</textarea>
+        </label>
+      </div>
+      <div class="ft">
+        ${existing ? '<button type="button" class="dg" id="pdel">Excluir plano</button>' : ""}
+        <span class="sp"></span>
+        <button type="button" id="pcx">Cancelar</button>
+        <button class="pri">Salvar</button>
+      </div>
+    </form>`;
+  d.showModal();
+  $("#pcx").onclick = () => d.close();
+  if (existing) {
+    $("#pdel").onclick = async () => {
+      if (!confirm(`Excluir o plano “${p.t}”? Os livros do seu acervo não serão apagados.`)) return;
+      await rq(st("goals", "readwrite").delete(p.id));
+      if (planCurId === p.id) planCurId = null;
+      d.close();
+      await load();
+    };
+  }
+  $("#pf").onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const out = { ...p, kind: "plan", t: String(fd.get("t") || "").trim(), tag: String(fd.get("tag") || "").trim(), desc: String(fd.get("desc") || "").trim(), steps: p.steps || [] };
+    if (!out.t) return toast("Informe o nome do plano");
+    const id = await rq(st("goals", "readwrite").put(out));
+    planCurId = out.id || id;
+    d.close();
+    await load();
+    toast("Plano salvo");
+  };
+}
+
+function planAddItemDlg(plan) {
+  const d = $("#dlg");
+  d.className = "";
+  let hits = [];
+  d.innerHTML = `
+    <h2>Adicionar livro ao plano: ${esc(plan.t)}</h2>
+    <p class="m">Busque no seu acervo ou no catálogo compartilhado para colocar na ordem de consulta.</p>
+    <div class="g">
+      <label class="full">Buscar livro ou revista
+        <input id="plq" type="search" placeholder="Título, autor ou ISBN" autofocus>
+      </label>
+      <label class="full">Etapa / Fase (ex.: 1. Panorama, 2. Comentários, 3. Aprofundamento)
+        <input id="plph" placeholder="Opcional — agrupa os livros na ordem">
+      </label>
+      <label class="full">Nota de consulta (ex.: Ler só os caps. 5–7 primeiro)
+        <input id="plnt" placeholder="Opcional">
+      </label>
+    </div>
+    <div id="plr" style="margin-top:10px;max-height:240px;overflow:auto"></div>
+    <div class="ft">
+      <span class="sp"></span>
+      <button type="button" id="plx">Fechar</button>
+    </div>`;
+  d.showModal();
+  $("#plx").onclick = () => d.close();
+
+  const draw = q => {
+    q = norm(q);
+    hits = [
+      ...books.filter(b => !isGone(b)).map(x => ({ s: "b", x })),
+      ...catalog.filter(c => !ownedOf(c)).map(x => ({ s: "c", x }))
+    ].filter(({ x }) => !q || norm([x.title, x.authors, x.isbn, x.publisher].join(" ")).includes(q)).slice(0, 20);
+
+    $("#plr").innerHTML = hits.length
+      ? hits.map(({ s, x }, i) => `
+          <div class="ri" style="align-items:center">
+            <span><b>${esc(label(x))}</b> <span class="m">— ${esc(sp(x.authors).map(nice).join(", "))} (${s === "b" ? "Acervo" : "Catálogo"})</span></span>
+            <button type="button" class="pri" data-pladd="${i}">Adicionar</button>
+          </div>`).join("")
+      : '<p class="m">Nenhum item encontrado.</p>';
+  };
+  draw("");
+  $("#plq").oninput = e => draw(e.target.value);
+  $("#plr").onclick = async e => {
+    const btn = e.target.closest("[data-pladd]");
+    if (!btn) return;
+    const { s, x } = hits[+btn.dataset.pladd];
+    const phase = $("#plph").value.trim();
+    const note = $("#plnt").value.trim();
+    plan.steps = [...(plan.steps || []), {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      k: `${s}:${x.id}`,
+      phase,
+      note,
+      done: false
+    }];
+    await rq(st("goals", "readwrite").put(plan));
+    await load();
+    toast(`Adicionado: ${label(x)}`);
+  };
+}
+
+function vPlanos() {
+  const list = plans();
+  if (!list.length) {
+    $("#main").innerHTML = `
+      <div class="h2row"><h2 style="margin-top:0">Planos de Estudo</h2><button type="button" class="pri" data-plan="new">+ Novo plano</button></div>
+      <div class="empty">
+        Crie pastas de estudo para organizar a ordem de consulta dos seus livros.<br>
+        <span class="m">Ex.: “Estudo de Mateus” → 1º Panorama, 2º Comentário Exegético, 3º Aplicação…</span>
+      </div>`;
+    return;
+  }
+
+  const curP = list.find(p => p.id === planCurId) || list[0];
+  planCurId = curP.id;
+  const steps = curP.steps || [];
+  const doneCount = steps.filter(s => s.done).length;
+  const pct = steps.length ? Math.round((doneCount / steps.length) * 100) : 0;
+
+  // Agrupa por fase mantendo a ordem em que aparecem
+  const phases = new Map();
+  steps.forEach((stItem, idx) => {
+    const ph = stItem.phase || "Ordem de consulta";
+    if (!phases.has(ph)) phases.set(ph, []);
+    phases.get(ph).push({ stItem, idx });
+  });
+
+  const stepsHtml = steps.length
+    ? [...phases].map(([ph, arr]) => `
+        <div class="pl-phase">
+          <h3>${esc(ph)} <span class="m">(${arr.length})</span></h3>
+          ${arr.map(({ stItem, idx }) => {
+            const obj = refObj(stItem);
+            const title = obj ? label(obj) : "(item removido)";
+            const subTxt = obj ? sp(obj.authors).map(nice).join(", ") : "";
+            const isOwned = stItem.k && stItem.k.startsWith("b:");
+            return `
+              <div class="pl-step${stItem.done ? " done" : ""}">
+                <button type="button" class="pl-chk" data-plact="toggle:${idx}" aria-label="Marcar como consultado">${stItem.done ? "✓" : (idx + 1)}</button>
+                <div class="pl-info">
+                  <div>
+                    ${obj ? `<button type="button" class="lk" data-open-ref="${esc(stItem.k)}"><b>${esc(title)}</b></button>` : `<b>${esc(title)}</b>`}
+                    <span class="chip">${isOwned ? "No acervo" : "Catálogo"}</span>
+                  </div>
+                  ${subTxt ? `<div class="m">${esc(subTxt)}</div>` : ""}
+                  ${stItem.note ? `<div class="pl-note">${esc(stItem.note)}</div>` : ""}
+                </div>
+                <div class="pl-btns">
+                  <button type="button" data-plact="up:${idx}" title="Subir na ordem" ${idx === 0 ? "disabled" : ""}>↑</button>
+                  <button type="button" data-plact="dn:${idx}" title="Descer na ordem" ${idx === steps.length - 1 ? "disabled" : ""}>↓</button>
+                  <button type="button" class="dg" data-plact="rm:${idx}" title="Remover do plano">×</button>
+                </div>
+              </div>`;
+          }).join("")}
+        </div>`).join("")
+    : '<div class="empty">Nenhum livro neste plano ainda. Clique em “+ Adicionar livro”.</div>';
+
+  $("#main").innerHTML = `
+    <div class="h2row">
+      <h2 style="margin-top:0">Planos de Estudo (Sub-biblioteca)</h2>
+      <button type="button" class="pri" data-plan="new">+ Novo plano</button>
+    </div>
+    <div class="pl-tabs">
+      ${list.map(p => `<button type="button" class="chip ${p.id === curP.id ? "on" : ""}" data-plsel="${p.id}">${esc(p.t)} <span>${(p.steps || []).length}</span></button>`).join("")}
+    </div>
+    <section class="hero" style="margin-top:12px">
+      <div class="pph">
+        <div>
+          <h3 style="margin:0">${esc(curP.t)} ${curP.tag ? `<span class="chip">${esc(curP.tag)}</span>` : ""}</h3>
+          ${curP.desc ? `<p class="m" style="margin:4px 0 0">${esc(curP.desc)}</p>` : ""}
+        </div>
+        <div class="homeq" style="margin:0">
+          <button type="button" class="pri" data-plan="add">+ Adicionar livro</button>
+          <button type="button" data-plan="edit">Editar pasta</button>
+        </div>
+      </div>
+      <div class="bar" style="margin-top:12px"><i style="width:${pct}%"></i></div>
+      <p class="m" style="margin:0">${doneCount} de ${steps.length} consultado(s) (${pct}%)</p>
+    </section>
+    ${stepsHtml}`;
+}
+
+/* Eventos dos Planos de Estudo */
+$("#main").addEventListener("click", async e => {
+  if (view !== "planos") return;
+  const sel = e.target.closest("[data-plsel]");
+  if (sel) { planCurId = +sel.dataset.plsel; return vPlanos(); }
+
+  const op = e.target.closest("[data-open-ref]");
+  if (op) return openRef(op.dataset.openRef);
+
+  const pb = e.target.closest("[data-plan]");
+  if (pb) {
+    const a = pb.dataset.plan;
+    const curP = plans().find(p => p.id === planCurId);
+    if (a === "new") return planNewDlg();
+    if (a === "edit" && curP) return planNewDlg(curP);
+    if (a === "add" && curP) return planAddItemDlg(curP);
+  }
+
+  const act = e.target.closest("[data-plact]");
+  if (act) {
+    const curP = plans().find(p => p.id === planCurId);
+    if (!curP) return;
+    const [opName, idxStr] = act.dataset.plact.split(":");
+    const idx = +idxStr;
+    const arr = curP.steps || [];
+    if (opName === "toggle" && arr[idx]) arr[idx].done = !arr[idx].done;
+    else if (opName === "up" && idx > 0) [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+    else if (opName === "dn" && idx < arr.length - 1) [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+    else if (opName === "rm") arr.splice(idx, 1);
+    curP.steps = arr;
+    await rq(st("goals", "readwrite").put(curP));
+    vPlanos();
+  }
+});
