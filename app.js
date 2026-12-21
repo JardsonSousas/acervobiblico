@@ -158,11 +158,25 @@ function vStats(){const o=own(),rd=o.filter(b=>status(b)==="Lido"),ln=o.filter(b
   $("#main").innerHTML=`<div class="kpis">${k.map(([a,v])=>`<div class="kpi"><b>${v}</b><span>${a}</span></div>`).join("")}</div>
    <h2>Por prateleira</h2>${bars(top(shelves()))}<h2>Por etiqueta</h2>${bars(top(tagsMap()))}<h2>Lidos por ano</h2>${bars([...tally(rd.filter(b=>b.end).map(b=>b.end.slice(0,4))),...(rd.some(b=>!b.end)?[["Sem data",rd.filter(b=>!b.end).length]]:[])])}
    <h2>Investimento por ano de compra</h2>${bars([...gy].sort(),money)}`}
+/* editado com gemini em 21/12/2026
 function vMetas(){const y=new Date().getFullYear();
   $("#main").innerHTML=`<form id="gf" class="gf"><input name="t" placeholder="Nome da meta (ex.: Leituras de ${y})" required><input name="n" type="number" min="1" placeholder="Nº de livros" required><input name="y" type="number" value="${y}" required><button class="pri">Adicionar meta</button></form>`+
   (goals.length?goals.map(g=>{const d=own().filter(b=>b.end&&b.end.startsWith(g.y)).length;
     return `<div class="goal"><b>${esc(g.t)}</b> <span class="m">${d} de ${g.n} livros em ${g.y}</span><div class="bar"><i style="width:${Math.min(100,Math.round(d/g.n*100))}%"></i></div><button class="dg" data-dg="${g.id}">Excluir</button></div>`}).join("")
    :'<div class="empty">Nenhuma meta ainda. A meta conta os itens com data de término no ano escolhido.</div>')}
+*/
+function vMetas(){
+  const y = new Date().getFullYear();
+  const list = goals.filter(g => g.kind !== "plan");
+  $("#main").innerHTML =
+    `<form id="gf" class="gf"><input name="t" placeholder="Nome da meta (ex.: Leituras de ${y})" required><input name="n" type="number" min="1" placeholder="Nº de livros" required><input name="y" type="number" value="${y}" required><button class="pri">Adicionar meta</button></form>` +
+    (list.length
+      ? list.map(g => {
+          const d = own().filter(b => b.end && b.end.startsWith(g.y)).length;
+          return `<div class="goal"><b>${esc(g.t)}</b> <span class="m">${d} de ${g.n} livros em ${g.y}</span><div class="bar"><i style="width:${Math.min(100, Math.round(d / g.n * 100))}%"></i></div><button class="dg" data-dg="${g.id}">Excluir</button></div>`;
+        }).join("")
+      : '<div class="empty">Nenhuma meta ainda. A meta conta os itens com data de término no ano escolhido.</div>');
+}
 
 /* ---------- Formulário ---------- */
 const PER=["","semanal","quinzenal","mensal","bimestral","trimestral","semestral","anual","especial"];
