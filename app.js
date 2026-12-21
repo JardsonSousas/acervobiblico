@@ -1422,7 +1422,7 @@ async function ensureOriginal(m){const t=String(m.originalTitle||"").trim();if(!
 const origSec=(s,r)=>{const cid=s==="b"?r.catId:r.id,orig=r.origId!=null?catalog.find(c=>c.id===r.origId):null,tr=cid==null?[]:catalog.filter(c=>c.origId===cid&&c.id!==cid);if(!r.originalTitle&&!orig&&!tr.length)return"";
  return `<section class="ppsec"><h3>Obra original e traduções</h3>${orig?`<p>Esta obra é tradução de: <button type="button" class="lk" data-open="c:${orig.id}">${esc(label(orig))}</button> <span class="m">${esc(orig.language||"")}</span></p>`:(r.originalTitle?`<p>Título original: <b>${esc(r.originalTitle)}</b>${r.originalLang?` (${esc(r.originalLang)})`:""}</p>`:"")}${tr.length?`<p class="m">Traduções e versões em outros idiomas:</p>${tr.map(c=>`<p class="ref"><button type="button" class="lk" data-open="c:${c.id}">${esc(label(c))}</button> <span class="m">${esc(c.language||"")}</span></p>`).join("")}`:""}</section>`};
 /* menu lateral com todas as seções */
-const MENU=[["Biblioteca",[["inicio","Início"],["livros","Acervo"],["prateleiras","Prateleiras"],["desejos","Lista de desejo"],["emprestados","Emprestados para mim"],["saidos","Vendidos e doados"]]],["Descobrir",[["explorar","Explorar o catálogo"],["autores","Autores"],["editoras","Editoras"],["colecoes","Coleções"]]],["Minhas leituras",[["biblia","Leitura da Bíblia"],["planos","Planos de Estudo"],["stats","Estatísticas"],["metas","Metas de leitura"]]],["Administração",[["gerenciar","Gerenciar dados"]]]];
+const MENU=[["Biblioteca",[["inicio","Início"],["livros","Acervo"],["prateleiras","Prateleiras"],["desejos","Lista de desejo"],["emprestados","Emprestados para mim"],["saidos","Vendidos e doados"]]],["Descobrir",[["explorar","Explorar o catálogo"],["autores","Autores"],["editoras","Editoras"],["colecoes","Coleções"]]],["Minhas leituras",[["biblia","Leitura da Bíblia"],["planejamento","Planejamento de leituras"],["planos","Planos de Estudo"],["stats","Estatísticas"],["metas","Metas de leitura"]]],["Administração",[["gerenciar","Gerenciar dados"]]]];
 const PUBV=["inicio","explorar","autores","colecoes","editoras"],PRIMV=["inicio","livros","explorar","desejos"];
 function drawerHtml(){const ok=v=>user||PUBV.includes(v);
  return `<div class="dh"><img src="favicon.svg" alt="" width="30" height="30"><b>Acervo Bíblico</b><button type="button" id="dclose" aria-label="Fechar menu">×</button></div>${MENU.map(([t,l])=>{const it=l.filter(([v])=>ok(v));return it.length?`<h3>${t}</h3>${it.map(([v,n])=>`<button type="button" class="dm" data-v="${v}" aria-current="${v===view?"page":"false"}">${n}</button>`).join("")}`:""}).join("")}
@@ -1748,8 +1748,17 @@ $("#main").addEventListener("pointerleave", e => {
   if (tip) tip.hidden = true;
 }, true);
 
-/* ---------- Planos de Estudo / Sub-biblioteca (estágio anterior) ---------- */
+/* ---------- Helper de capa na proporção correta (2:3) ---------- */
+function coverThumb(obj, cls = "pl-cv") {
+  if (obj && obj.cover) {
+    return `<div class="${cls}"><img src="${esc(obj.cover)}" referrerpolicy="no-referrer" loading="lazy" alt=""></div>`;
+  }
+  return `<div class="${cls} nocover">${esc(obj ? label(obj) : "—")}</div>`;
+}
+
+/* ---------- Planos de Estudo (agora com capa 2:3) ---------- */
 const plans = () => goals.filter(g => g.kind === "plan");
+const readPlans = () => goals.filter(g => g.kind === "readplan");
 let planCurId = null;
 
 function planNewDlg(existing) {
@@ -1843,8 +1852,9 @@ function planAddItemDlg(plan) {
 
     $("#plr").innerHTML = hits.length
       ? hits.map(({ s, x }, i) => `
-          <div class="ri" style="align-items:center">
-            <span><b>${esc(label(x))}</b> <span class="m">— ${esc(sp(x.authors).map(nice).join(", "))} (${s === "b" ? "Acervo" : "Catálogo"})</span></span>
+          <div class="ri" style="align-items:center;gap:10px">
+            ${coverThumb(x, "pl-cv-sm")}
+            <span style="flex:1"><b>${esc(label(x))}</b> <span class="m">— ${esc(sp(x.authors).map(nice).join(", "))} (${s === "b" ? "Acervo" : "Catálogo"})</span></span>
             <button type="button" class="pri" data-pladd="${i}">Adicionar</button>
           </div>`).join("")
       : '<p class="m">Nenhum item encontrado.</p>';
@@ -1855,13 +1865,11 @@ function planAddItemDlg(plan) {
     const btn = e.target.closest("[data-pladd]");
     if (!btn) return;
     const { s, x } = hits[+btn.dataset.pladd];
-    const phase = $("#plph").value.trim();
-    const note = $("#plnt").value.trim();
     plan.steps = [...(plan.steps || []), {
       id: Date.now() + Math.floor(Math.random() * 1000),
       k: `${s}:${x.id}`,
-      phase,
-      note,
+      phase: $("#plph").value.trim(),
+      note: $("#plnt").value.trim(),
       done: false
     }];
     await rq(st("goals", "readwrite").put(plan));
@@ -1907,6 +1915,7 @@ function vPlanos() {
             return `
               <div class="pl-step${stItem.done ? " done" : ""}">
                 <button type="button" class="pl-chk" data-plact="toggle:${idx}" aria-label="Marcar como consultado">${stItem.done ? "✓" : (idx + 1)}</button>
+                ${coverThumb(obj, "pl-cv")}
                 <div class="pl-info">
                   <div>
                     ${obj ? `<button type="button" class="lk" data-open-ref="${esc(stItem.k)}"><b>${esc(title)}</b></button>` : `<b>${esc(title)}</b>`}
@@ -1950,49 +1959,233 @@ function vPlanos() {
     ${stepsHtml}`;
 }
 
+/* ---------- Planejamento de Leituras (fila em ordem com capa e vínculo com metas) ---------- */
+async function ensureReadPlan() {
+  let rp = readPlans()[0];
+  if (!rp) {
+    rp = { kind: "readplan", t: "Minha ordem de leitura", items: [] };
+    rp.id = await rq(st("goals", "readwrite").put(rp));
+    await load();
+    rp = readPlans()[0] || rp;
+  }
+  return rp;
+}
+
+function readPlanAddDlg(rp) {
+  const d = $("#dlg");
+  const goalOpts = goals.filter(g => g.kind !== "plan" && g.kind !== "readplan");
+  d.className = "";
+  let hits = [];
+  d.innerHTML = `
+    <h2>Planejar leitura</h2>
+    <p class="m">Adicione um livro na ordem em que deseja ler e, se quiser, vincule a uma meta.</p>
+    <div class="g">
+      <label class="full">Buscar livro ou revista
+        <input id="rpq" type="search" placeholder="Título, autor ou ISBN" autofocus>
+      </label>
+      <label>Vincular à meta (opcional)
+        <select id="rpgoal">
+          <option value="">Sem vínculo</option>
+          ${goalOpts.map(g => `<option value="${g.id}">${esc(g.t)} (${g.y})</option>`).join("")}
+        </select>
+      </label>
+      <label>Nota / previsão (opcional)
+        <input id="rpnt" placeholder="Ex.: Ler em março, antes da conferência…">
+      </label>
+    </div>
+    <div id="rpr" style="margin-top:10px;max-height:240px;overflow:auto"></div>
+    <div class="ft"><span class="sp"></span><button type="button" id="rpx">Fechar</button></div>`;
+  d.showModal();
+  $("#rpx").onclick = () => d.close();
+
+  const draw = q => {
+    q = norm(q);
+    hits = [
+      ...books.filter(b => !isGone(b)).map(x => ({ s: "b", x })),
+      ...catalog.filter(c => !ownedOf(c)).map(x => ({ s: "c", x }))
+    ].filter(({ x }) => !q || norm([x.title, x.authors, x.isbn, x.publisher].join(" ")).includes(q)).slice(0, 20);
+
+    $("#rpr").innerHTML = hits.length
+      ? hits.map(({ s, x }, i) => `
+          <div class="ri" style="align-items:center;gap:10px">
+            ${coverThumb(x, "pl-cv-sm")}
+            <span style="flex:1"><b>${esc(label(x))}</b> <span class="m">— ${esc(sp(x.authors).map(nice).join(", "))} (${s === "b" ? "Acervo" : "Catálogo"})</span></span>
+            <button type="button" class="pri" data-rpadd="${i}">Planejar</button>
+          </div>`).join("")
+      : '<p class="m">Nenhum item encontrado.</p>';
+  };
+  draw("");
+  $("#rpq").oninput = e => draw(e.target.value);
+  $("#rpr").onclick = async e => {
+    const btn = e.target.closest("[data-rpadd]");
+    if (!btn) return;
+    const { s, x } = hits[+btn.dataset.rpadd];
+    const goalId = $("#rpgoal").value ? +$("#rpgoal").value : null;
+    rp.items = [...(rp.items || []), {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      k: `${s}:${x.id}`,
+      goalId,
+      note: $("#rpnt").value.trim(),
+      done: false
+    }];
+    await rq(st("goals", "readwrite").put(rp));
+    await load();
+    toast(`Planejado: ${label(x)}`);
+  };
+}
+
+function vPlanejamento() {
+  const rp = readPlans()[0] || { items: [] };
+  const items = rp.items || [];
+  const goalMap = new Map(goals.filter(g => g.kind !== "plan" && g.kind !== "readplan").map(g => [g.id, g]));
+  const doneCount = items.filter(it => {
+    const obj = refObj(it);
+    return it.done || (obj && obj.end);
+  }).length;
+  const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
+
+  $("#main").innerHTML = `
+    <div class="h2row">
+      <h2 style="margin-top:0">Planejamento de Leituras</h2>
+      <button type="button" class="pri" data-rp="add">+ Adicionar livro</button>
+    </div>
+    <section class="hero" style="margin-bottom:14px">
+      <p class="m" style="margin:0 0 8px">Defina a ordem dos livros que você pretende ler e vincule às suas metas de leitura.</p>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <p class="m" style="margin:0">${doneCount} de ${items.length} concluído(s) (${pct}%)</p>
+    </section>
+    ${items.length
+      ? items.map((it, idx) => {
+          const obj = refObj(it);
+          const title = obj ? label(obj) : "(item removido)";
+          const subTxt = obj ? sp(obj.authors).map(nice).join(", ") : "";
+          const g = it.goalId ? goalMap.get(it.goalId) : null;
+          const isRead = it.done || (obj && status(obj) === "Lido");
+          return `
+            <div class="pl-step${isRead ? " done" : ""}">
+              <button type="button" class="pl-chk" data-rpact="toggle:${idx}" aria-label="Marcar como lido">${isRead ? "✓" : (idx + 1)}</button>
+              ${coverThumb(obj, "pl-cv")}
+              <div class="pl-info">
+                <div>
+                  ${obj ? `<button type="button" class="lk" data-open-ref="${esc(it.k)}"><b>${esc(title)}</b></button>` : `<b>${esc(title)}</b>`}
+                  ${g ? `<span class="chip on">Meta: ${esc(g.t)}</span>` : ""}
+                </div>
+                ${subTxt ? `<div class="m">${esc(subTxt)}</div>` : ""}
+                ${it.note ? `<div class="pl-note">${esc(it.note)}</div>` : ""}
+              </div>
+              <div class="pl-btns">
+                <button type="button" data-rpact="up:${idx}" title="Subir na ordem" ${idx === 0 ? "disabled" : ""}>↑</button>
+                <button type="button" data-rpact="dn:${idx}" title="Descer na ordem" ${idx === items.length - 1 ? "disabled" : ""}>↓</button>
+                <button type="button" class="dg" data-rpact="rm:${idx}" title="Remover da fila">×</button>
+              </div>
+            </div>`;
+        }).join("")
+      : '<div class="empty">Nenhum livro na sua fila de leitura ainda. Clique em “+ Adicionar livro”.</div>'}`;
+}
+
+/* ---------- Metas de Leitura (com dropdown de lidos e planejados) ---------- */
 function vMetas() {
   const y = new Date().getFullYear();
-  const list = goals.filter(g => g.kind !== "plan");
+  const goalList = goals.filter(g => g.kind !== "plan" && g.kind !== "readplan");
+  const rp = readPlans()[0];
+  const plannedAll = rp ? (rp.items || []) : [];
+
   $("#main").innerHTML =
     `<form id="gf" class="gf"><input name="t" placeholder="Nome da meta (ex.: Leituras de ${y})" required><input name="n" type="number" min="1" placeholder="Nº de livros" required><input name="y" type="number" value="${y}" required><button class="pri">Adicionar meta</button></form>` +
-    (list.length
-      ? list.map(g => {
-          const d = own().filter(b => b.end && b.end.startsWith(g.y)).length;
-          return `<div class="goal"><b>${esc(g.t)}</b> <span class="m">${d} de ${g.n} livros em ${g.y}</span><div class="bar"><i style="width:${Math.min(100, Math.round(d / g.n * 100))}%"></i></div><button class="dg" data-dg="${g.id}">Excluir</button></div>`;
+    (goalList.length
+      ? goalList.map(g => {
+          const readInYear = own().filter(b => b.end && b.end.startsWith(g.y));
+          const plannedForGoal = plannedAll.filter(it => it.goalId === g.id);
+          const pct = Math.min(100, Math.round((readInYear.length / g.n) * 100));
+          return `
+            <div class="goal">
+              <b>${esc(g.t)}</b> <span class="m">${readInYear.length} de ${g.n} livros em ${g.y} (${pct}%)</span>
+              <div class="bar"><i style="width:${pct}%"></i></div>
+              <details style="margin-top:8px">
+                <summary class="lk" style="padding:0">Ver livros (${readInYear.length} lido(s) · ${plannedForGoal.length} planejado(s))</summary>
+                <div style="margin-top:8px">
+                  <div class="m" style="font-weight:600;margin-bottom:4px">Lidos em ${g.y}</div>
+                  ${readInYear.length
+                    ? readInYear.map(b => `
+                        <div class="ri" style="align-items:center;gap:8px">
+                          ${coverThumb(b, "pl-cv-sm")}
+                          <span style="flex:1"><button type="button" class="lk" data-open-ref="b:${b.id}"><b>${esc(label(b))}</b></button></span>
+                          <span class="m">${b.end ? fmtD(b.end) : ""}</span>
+                        </div>`).join("")
+                    : '<p class="m" style="margin:0 0 8px">Nenhum livro concluído neste ano ainda.</p>'}
+                  <div class="m" style="font-weight:600;margin:10px 0 4px">Planejados para esta meta</div>
+                  ${plannedForGoal.length
+                    ? plannedForGoal.map(it => {
+                        const obj = refObj(it);
+                        return `
+                          <div class="ri" style="align-items:center;gap:8px">
+                            ${coverThumb(obj, "pl-cv-sm")}
+                            <span style="flex:1">${obj ? `<button type="button" class="lk" data-open-ref="${esc(it.k)}"><b>${esc(label(obj))}</b></button>` : "<b>(item removido)</b>"}${it.note ? ` <span class="m">· ${esc(it.note)}</span>` : ""}</span>
+                            <span class="chip">${(it.done || (obj && status(obj) === "Lido")) ? "Lido" : "Planejado"}</span>
+                          </div>`;
+                      }).join("")
+                    : '<p class="m" style="margin:0">Nenhum livro planejado vinculado a esta meta.</p>'}
+                </div>
+              </details>
+              <button class="dg" data-dg="${g.id}" style="margin-top:8px">Excluir</button>
+            </div>`;
         }).join("")
       : '<div class="empty">Nenhuma meta ainda. A meta conta os itens com data de término no ano escolhido.</div>');
 }
 
+/* ---------- Eventos de Planos, Planejamento e abertura de ficha ---------- */
 $("#main").addEventListener("click", async e => {
-  if (view !== "planos") return;
-  const sel = e.target.closest("[data-plsel]");
-  if (sel) { planCurId = +sel.dataset.plsel; return vPlanos(); }
-
   const op = e.target.closest("[data-open-ref]");
   if (op) return openRef(op.dataset.openRef);
 
-  const pb = e.target.closest("[data-plan]");
-  if (pb) {
-    const a = pb.dataset.plan;
-    const curP = plans().find(p => p.id === planCurId);
-    if (a === "new") return planNewDlg();
-    if (a === "edit" && curP) return planNewDlg(curP);
-    if (a === "add" && curP) return planAddItemDlg(curP);
+  if (view === "planos") {
+    const sel = e.target.closest("[data-plsel]");
+    if (sel) { planCurId = +sel.dataset.plsel; return vPlanos(); }
+    const pb = e.target.closest("[data-plan]");
+    if (pb) {
+      const a = pb.dataset.plan;
+      const curP = plans().find(p => p.id === planCurId);
+      if (a === "new") return planNewDlg();
+      if (a === "edit" && curP) return planNewDlg(curP);
+      if (a === "add" && curP) return planAddItemDlg(curP);
+    }
+    const act = e.target.closest("[data-plact]");
+    if (act) {
+      const curP = plans().find(p => p.id === planCurId);
+      if (!curP) return;
+      const [opName, idxStr] = act.dataset.plact.split(":");
+      const idx = +idxStr;
+      const arr = curP.steps || [];
+      if (opName === "toggle" && arr[idx]) arr[idx].done = !arr[idx].done;
+      else if (opName === "up" && idx > 0) [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+      else if (opName === "dn" && idx < arr.length - 1) [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+      else if (opName === "rm") arr.splice(idx, 1);
+      curP.steps = arr;
+      await rq(st("goals", "readwrite").put(curP));
+      vPlanos();
+    }
   }
 
-  const act = e.target.closest("[data-plact]");
-  if (act) {
-    const curP = plans().find(p => p.id === planCurId);
-    if (!curP) return;
-    const [opName, idxStr] = act.dataset.plact.split(":");
-    const idx = +idxStr;
-    const arr = curP.steps || [];
-    if (opName === "toggle" && arr[idx]) arr[idx].done = !arr[idx].done;
-    else if (opName === "up" && idx > 0) [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
-    else if (opName === "dn" && idx < arr.length - 1) [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
-    else if (opName === "rm") arr.splice(idx, 1);
-    curP.steps = arr;
-    await rq(st("goals", "readwrite").put(curP));
-    vPlanos();
+  if (view === "planejamento") {
+    if (e.target.closest("[data-rp='add']")) {
+      const rp = await ensureReadPlan();
+      return readPlanAddDlg(rp);
+    }
+    const act = e.target.closest("[data-rpact]");
+    if (act) {
+      const rp = await ensureReadPlan();
+      const [opName, idxStr] = act.dataset.rpact.split(":");
+      const idx = +idxStr;
+      const arr = rp.items || [];
+      if (opName === "toggle" && arr[idx]) arr[idx].done = !arr[idx].done;
+      else if (opName === "up" && idx > 0) [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+      else if (opName === "dn" && idx < arr.length - 1) [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+      else if (opName === "rm") arr.splice(idx, 1);
+      rp.items = arr;
+      await rq(st("goals", "readwrite").put(rp));
+      vPlanejamento();
+    }
+  }
+});
   }
 });
