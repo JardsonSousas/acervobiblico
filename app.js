@@ -1748,7 +1748,7 @@ $("#main").addEventListener("pointerleave", e => {
   if (tip) tip.hidden = true;
 }, true);
 
-/* ---------- Planos de Estudo / Sub-biblioteca (roteiros em ordem) ---------- */
+/* ---------- Planos de Estudo / Sub-biblioteca (estágio anterior) ---------- */
 const plans = () => goals.filter(g => g.kind === "plan");
 let planCurId = null;
 
@@ -1791,7 +1791,14 @@ function planNewDlg(existing) {
   $("#pf").onsubmit = async e => {
     e.preventDefault();
     const fd = new FormData(e.target);
-    const out = { ...p, kind: "plan", t: String(fd.get("t") || "").trim(), tag: String(fd.get("tag") || "").trim(), desc: String(fd.get("desc") || "").trim(), steps: p.steps || [] };
+    const out = {
+      ...p,
+      kind: "plan",
+      t: String(fd.get("t") || "").trim(),
+      tag: String(fd.get("tag") || "").trim(),
+      desc: String(fd.get("desc") || "").trim(),
+      steps: p.steps || []
+    };
     if (!out.t) return toast("Informe o nome do plano");
     const id = await rq(st("goals", "readwrite").put(out));
     planCurId = out.id || id;
@@ -1881,7 +1888,6 @@ function vPlanos() {
   const doneCount = steps.filter(s => s.done).length;
   const pct = steps.length ? Math.round((doneCount / steps.length) * 100) : 0;
 
-  // Agrupa por fase mantendo a ordem em que aparecem
   const phases = new Map();
   steps.forEach((stItem, idx) => {
     const ph = stItem.phase || "Ordem de consulta";
@@ -1944,7 +1950,19 @@ function vPlanos() {
     ${stepsHtml}`;
 }
 
-/* Eventos dos Planos de Estudo */
+function vMetas() {
+  const y = new Date().getFullYear();
+  const list = goals.filter(g => g.kind !== "plan");
+  $("#main").innerHTML =
+    `<form id="gf" class="gf"><input name="t" placeholder="Nome da meta (ex.: Leituras de ${y})" required><input name="n" type="number" min="1" placeholder="Nº de livros" required><input name="y" type="number" value="${y}" required><button class="pri">Adicionar meta</button></form>` +
+    (list.length
+      ? list.map(g => {
+          const d = own().filter(b => b.end && b.end.startsWith(g.y)).length;
+          return `<div class="goal"><b>${esc(g.t)}</b> <span class="m">${d} de ${g.n} livros em ${g.y}</span><div class="bar"><i style="width:${Math.min(100, Math.round(d / g.n * 100))}%"></i></div><button class="dg" data-dg="${g.id}">Excluir</button></div>`;
+        }).join("")
+      : '<div class="empty">Nenhuma meta ainda. A meta conta os itens com data de término no ano escolhido.</div>');
+}
+
 $("#main").addEventListener("click", async e => {
   if (view !== "planos") return;
   const sel = e.target.closest("[data-plsel]");
@@ -1978,4 +1996,3 @@ $("#main").addEventListener("click", async e => {
     vPlanos();
   }
 });
-
