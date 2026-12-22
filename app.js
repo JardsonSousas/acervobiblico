@@ -1756,7 +1756,14 @@ function coverThumb(obj, cls = "pl-cv") {
   return `<div class="${cls} nocover">${esc(obj ? label(obj) : "—")}</div>`;
 }
 
-/* ---------- Planos de Estudo (agora com capa 2:3) ---------- */
+/* ---------- Helper seguro para localizar e abrir item ---------- */
+const _refObj = it => (typeof refObj === "function" ? refObj(it) : null);
+const _openRef = k => {
+  if (typeof openRef === "function") return openRef(k);
+  if (typeof openItem === "function") return openItem(k);
+};
+
+/* ---------- Planos de Estudo e Planejamento de Leituras ---------- */
 const plans = () => goals.filter(g => g.kind === "plan");
 const readPlans = () => goals.filter(g => g.kind === "readplan");
 let planCurId = null;
@@ -1908,7 +1915,7 @@ function vPlanos() {
         <div class="pl-phase">
           <h3>${esc(ph)} <span class="m">(${arr.length})</span></h3>
           ${arr.map(({ stItem, idx }) => {
-            const obj = refObj(stItem);
+            const obj = _refObj(stItem);
             const title = obj ? label(obj) : "(item removido)";
             const subTxt = obj ? sp(obj.authors).map(nice).join(", ") : "";
             const isOwned = stItem.k && stItem.k.startsWith("b:");
@@ -1959,7 +1966,7 @@ function vPlanos() {
     ${stepsHtml}`;
 }
 
-/* ---------- Planejamento de Leituras (fila em ordem com capa e vínculo com metas) ---------- */
+/* ---------- Planejamento de Leituras ---------- */
 async function ensureReadPlan() {
   let rp = readPlans()[0];
   if (!rp) {
@@ -2034,29 +2041,29 @@ function readPlanAddDlg(rp) {
   };
 }
 
-function vPlanejamento() {
+function readPlanSectionHtml() {
   const rp = readPlans()[0] || { items: [] };
   const items = rp.items || [];
   const goalMap = new Map(goals.filter(g => g.kind !== "plan" && g.kind !== "readplan").map(g => [g.id, g]));
   const doneCount = items.filter(it => {
-    const obj = refObj(it);
+    const obj = _refObj(it);
     return it.done || (obj && obj.end);
   }).length;
   const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
 
-  $("#main").innerHTML = `
+  return `
     <div class="h2row">
-      <h2 style="margin-top:0">Planejamento de Leituras</h2>
+      <h3 style="margin:0">Planejamento de Leituras</h3>
       <button type="button" class="pri" data-rp="add">+ Adicionar livro</button>
     </div>
-    <section class="hero" style="margin-bottom:14px">
-      <p class="m" style="margin:0 0 8px">Defina a ordem dos livros que você pretende ler e vincule às suas metas de leitura.</p>
+    <section class="hero" style="margin:8px 0 12px">
+      <p class="m" style="margin:0 0 8px">Defina a ordem dos livros que você pretende ler e vincule às suas metas.</p>
       <div class="bar"><i style="width:${pct}%"></i></div>
       <p class="m" style="margin:0">${doneCount} de ${items.length} concluído(s) (${pct}%)</p>
     </section>
     ${items.length
       ? items.map((it, idx) => {
-          const obj = refObj(it);
+          const obj = _refObj(it);
           const title = obj ? label(obj) : "(item removido)";
           const subTxt = obj ? sp(obj.authors).map(nice).join(", ") : "";
           const g = it.goalId ? goalMap.get(it.goalId) : null;
@@ -2083,15 +2090,26 @@ function vPlanejamento() {
       : '<div class="empty">Nenhum livro na sua fila de leitura ainda. Clique em “+ Adicionar livro”.</div>'}`;
 }
 
-/* ---------- Metas de Leitura (com dropdown de lidos e planejados) ---------- */
+function vPlanejamento() {
+  $("#main").innerHTML = readPlanSectionHtml();
+}
+
+/* ---------- Metas de Leitura (com 3 sessões: Metas, Planejamento de leitura e Planos de estudo) ---------- */
 function vMetas() {
   const y = new Date().getFullYear();
   const goalList = goals.filter(g => g.kind !== "plan" && g.kind !== "readplan");
   const rp = readPlans()[0];
   const plannedAll = rp ? (rp.items || []) : [];
+  const planList = plans();
 
-  $("#main").innerHTML =
-    `<form id="gf" class="gf"><input name="t" placeholder="Nome da meta (ex.: Leituras de ${y})" required><input name="n" type="number" min="1" placeholder="Nº de livros" required><input name="y" type="number" value="${y}" required><button class="pri">Adicionar meta</button></form>` +
+  const metasHtml = `
+    <h3 class="hh" style="margin-top:0">Metas de leitura (ano ou período)</h3>
+    <form id="gf" class="gf">
+      <input name="t" placeholder="Nome da meta (ex.: Leituras de ${y})" required>
+      <input name="n" type="number" min="1" placeholder="Nº de livros" required>
+      <input name="y" type="number" value="${y}" required>
+      <button class="pri">Adicionar meta</button>
+    </form>` +
     (goalList.length
       ? goalList.map(g => {
           const readInYear = own().filter(b => b.end && b.end.startsWith(g.y));
@@ -2116,7 +2134,7 @@ function vMetas() {
                   <div class="m" style="font-weight:600;margin:10px 0 4px">Planejados para esta meta</div>
                   ${plannedForGoal.length
                     ? plannedForGoal.map(it => {
-                        const obj = refObj(it);
+                        const obj = _refObj(it);
                         return `
                           <div class="ri" style="align-items:center;gap:8px">
                             ${coverThumb(obj, "pl-cv-sm")}
@@ -2131,24 +2149,68 @@ function vMetas() {
             </div>`;
         }).join("")
       : '<div class="empty">Nenhuma meta ainda. A meta conta os itens com data de término no ano escolhido.</div>');
+
+  const studyPlansHtml = `
+    <div class="h2row" style="margin-top:26px">
+      <h3 class="hh" style="margin:0">Planos de estudo</h3>
+      <button type="button" data-plan="new">+ Novo plano</button>
+    </div>
+    <p class="m" style="margin:4px 0 10px">Progresso baseado nos livros marcados como consultados no plano.</p>` +
+    (planList.length
+      ? planList.map(p => {
+          const steps = p.steps || [];
+          const done = steps.filter(s => s.done).length;
+          const pct = steps.length ? Math.round((done / steps.length) * 100) : 0;
+          return `
+            <div class="goal">
+              <div class="pph">
+                <b>${esc(p.t)} ${p.tag ? `<span class="chip">${esc(p.tag)}</span>` : ""}</b>
+                <button type="button" class="lk" data-go-plan="${p.id}">Abrir plano</button>
+              </div>
+              <span class="m">${done} de ${steps.length} consultado(s) (${pct}%)</span>
+              <div class="bar"><i style="width:${pct}%"></i></div>
+              <details style="margin-top:6px">
+                <summary class="lk" style="padding:0">Ver livros do plano (${steps.length})</summary>
+                <div style="margin-top:6px">
+                  ${steps.length
+                    ? steps.map(s => {
+                        const obj = _refObj(s);
+                        return `<div class="ri" style="align-items:center;gap:8px">
+                          ${coverThumb(obj, "pl-cv-sm")}
+                          <span style="flex:1">${obj ? `<button type="button" class="lk" data-open-ref="${esc(s.k)}"><b>${esc(label(obj))}</b></button>` : "<b>(item removido)</b>"}</span>
+                          <span class="chip">${s.done ? "Consultado" : "Pendente"}</span>
+                        </div>`;
+                      }).join("")
+                    : '<p class="m" style="margin:0">Nenhum livro adicionado a este plano.</p>'}
+                </div>
+              </details>
+            </div>`;
+        }).join("")
+      : '<div class="empty">Nenhum plano de estudo criado ainda.</div>');
+
+  $("#main").innerHTML = metasHtml + `<hr style="border:0;border-top:1px solid var(--line);margin:24px 0">` + readPlanSectionHtml() + studyPlansHtml;
 }
 
-/* ---------- Eventos de Planos, Planejamento e abertura de ficha ---------- */
+/* ---------- Eventos unificados de Planos, Planejamento e Metas ---------- */
 $("#main").addEventListener("click", async e => {
   const op = e.target.closest("[data-open-ref]");
-  if (op) return openRef(op.dataset.openRef);
+  if (op) return _openRef(op.dataset.openRef);
+
+  const goPlan = e.target.closest("[data-go-plan]");
+  if (goPlan) { planCurId = +goPlan.dataset.goPlan; view = "planos"; return render(); }
+
+  const pb = e.target.closest("[data-plan]");
+  if (pb) {
+    const a = pb.dataset.plan;
+    const curP = plans().find(p => p.id === planCurId);
+    if (a === "new") return planNewDlg();
+    if (a === "edit" && curP) return planNewDlg(curP);
+    if (a === "add" && curP) return planAddItemDlg(curP);
+  }
 
   if (view === "planos") {
     const sel = e.target.closest("[data-plsel]");
     if (sel) { planCurId = +sel.dataset.plsel; return vPlanos(); }
-    const pb = e.target.closest("[data-plan]");
-    if (pb) {
-      const a = pb.dataset.plan;
-      const curP = plans().find(p => p.id === planCurId);
-      if (a === "new") return planNewDlg();
-      if (a === "edit" && curP) return planNewDlg(curP);
-      if (a === "add" && curP) return planAddItemDlg(curP);
-    }
     const act = e.target.closest("[data-plact]");
     if (act) {
       const curP = plans().find(p => p.id === planCurId);
@@ -2166,7 +2228,7 @@ $("#main").addEventListener("click", async e => {
     }
   }
 
-  if (view === "planejamento") {
+  if (view === "planejamento" || view === "metas") {
     if (e.target.closest("[data-rp='add']")) {
       const rp = await ensureReadPlan();
       return readPlanAddDlg(rp);
@@ -2183,7 +2245,7 @@ $("#main").addEventListener("click", async e => {
       else if (opName === "rm") arr.splice(idx, 1);
       rp.items = arr;
       await rq(st("goals", "readwrite").put(rp));
-      vPlanejamento();
+      return view === "metas" ? vMetas() : vPlanejamento();
     }
   }
 });
