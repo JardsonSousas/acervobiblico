@@ -403,5 +403,8 @@ main.grupos{display:block}.ctrack.wrap{flex-wrap:wrap;overflow:visible}.mgl{disp
 .pl-cv img,.pl-cv-sm img{width:100%;height:100%;object-fit:cover;display:block}
 .pl-cv.nocover,.pl-cv-sm.nocover{font-size:.55rem;padding:2px;text-align:center;line-height:1.1;color:var(--mute)}
 
-
+#tabs{display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+#tabs::-webkit-scrollbar{display:none}
+#tabs button{flex:none}
+#curtab{margin-left:auto;flex:none}
 
